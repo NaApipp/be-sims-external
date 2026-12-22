@@ -4,6 +4,7 @@ import express, { Request, Response } from "express";
 import authRoutes from "./routes/authRoutes";
 import messageRoutes from "./routes/messageRoutes";
 import adminRoutes from "./routes/adminRoutes";
+import swaggerRoutes from "./docs/swagger";
 // import { originCheck } from "./middleware/originMiddleware";
 // import { allowedOrigins } from "./utils/origin";
 
@@ -33,5 +34,6 @@ app.get("/", (req: Request, res: Response) => {
 app.use("/api/vendor_auth", authRoutes);
 app.use("/api/message", messageRoutes);
 app.use("/api", adminRoutes);
+app.use(swaggerRoutes);
 
 export default app;
