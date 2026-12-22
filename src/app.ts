@@ -2,7 +2,7 @@
 import express, { Request, Response } from "express";
 // import cors from "cors";
 // import authRoutes from "./routes/authRoutes";
-// import messageRoutes from "./routes/messageRoutes";
+import messageRoutes from "./routes/messageRoutes";
 // import asignmentRoutes from "./routes/asignmentRoutes";
 // import scheduleRoutes from "./routes/scheduleRoutes";
 // import { originCheck } from "./middleware/originMiddleware";
@@ -24,7 +24,7 @@ const app = express();
     // credentials: true,
   // })
 // );
-// app.use(express.json());
+app.use(express.json());
 // app.use(originCheck);
 
 app.get("/", (req: Request, res: Response) => {
@@ -32,7 +32,7 @@ app.get("/", (req: Request, res: Response) => {
 });
 
 // app.use("/api/auth", authRoutes);
-// app.use("/api", messageRoutes);
+app.use("/api/message", messageRoutes);
 // app.use(messageRoutes);
 // app.use("/api/asignment", asignmentRoutes);
 // app.use("/api/schedule", scheduleRoutes);
