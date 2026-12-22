@@ -1,6 +1,5 @@
 import { Request, Response, NextFunction } from "express";
-import { errors } from "jose";
-import { ZodSchema, ZodError, success } from "zod";
+import { ZodSchema } from "zod";
 
 export const validate =
   (schema: ZodSchema) => (req: Request, res: Response, next: NextFunction) => {
@@ -13,9 +12,9 @@ export const validate =
     if (!result.success) {
       return res.status(400).json({
         success: false,
-        massage: "Validasi Gagal",
+        message: "Validasi Gagal",
         errors: result.error.issues.map((i) => ({
-          fiels: i.path.slice(1).join("."),
+          field: i.path.slice(1).join("."),
           message: i.message,
         })),
       });
