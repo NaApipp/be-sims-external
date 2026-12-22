@@ -1,10 +1,9 @@
-// src/app.ts
+
 import express, { Request, Response } from "express";
 // import cors from "cors";
-// import authRoutes from "./routes/authRoutes";
+import authRoutes from "./routes/authRoutes";
 import messageRoutes from "./routes/messageRoutes";
-// import asignmentRoutes from "./routes/asignmentRoutes";
-// import scheduleRoutes from "./routes/scheduleRoutes";
+import adminRoutes from "./routes/adminRoutes";
 // import { originCheck } from "./middleware/originMiddleware";
 // import { allowedOrigins } from "./utils/origin";
 
@@ -31,10 +30,8 @@ app.get("/", (req: Request, res: Response) => {
   res.json({ message: "API SIMS Active" });
 });
 
-// app.use("/api/auth", authRoutes);
+app.use("/api/vendor_auth", authRoutes);
 app.use("/api/message", messageRoutes);
-// app.use(messageRoutes);
-// app.use("/api/asignment", asignmentRoutes);
-// app.use("/api/schedule", scheduleRoutes);
+app.use("/api", adminRoutes);
 
 export default app;
