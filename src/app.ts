@@ -28,7 +28,7 @@ app.use(express.json());
 // app.use(originCheck);
 
 app.get("/", (req: Request, res: Response) => {
-  res.json({ message: "API V2 SIMS Active" });
+  res.json({ message: "API SIMS Active" });
 });
 
 app.use("/api/vendor_auth", authRoutes);
