@@ -1,7 +1,7 @@
 import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
-import jwt from "jsonwebtoken";
 import clientPromise from "../lib/mongodb";
+import { generateToken } from "../utils/jwt";
 
 export const login = async (req: Request, res: Response) => {
   try {
@@ -53,11 +53,12 @@ export const login = async (req: Request, res: Response) => {
       });
     }
 
-    const token = jwt.sign(
-      { _id: user._id.toString(), username: user.username },
-      jwtSecret,
-      { expiresIn: "1d" }
-    );
+    const token = generateToken({
+      _id: user._id.toString(),
+      username: user.username,
+      role: typeof user.role === "string" ? user.role : undefined,
+      fullName: typeof user.fullName === "string" ? user.fullName : undefined,
+    });
 
     return res.json({
       success: true,
