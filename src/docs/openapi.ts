@@ -5,8 +5,9 @@ export const openApiSpec = {
     version: "1.0.0",
     description:
       "Dokumentasi API untuk layanan SIMS (Vendor Auth, Konsultasi/Pesan, dan Manajemen Vendor Admin).\n\n" +
-      "**Catatan Autentikasi:** Skema `bearerAuth` disediakan untuk persiapan integrasi JWT. " +
-      "Saat ini `authMiddleware` pada seluruh file route masih di-comment sehingga endpoint dapat diakses tanpa token.",
+      "**Autentikasi:** Kirim token dari `/api/vendor_auth/login` pada header `Authorization: Bearer <token>`. " +
+      "Middleware autentikasi memverifikasi token dengan `JWT_SECRET` dan menetapkan payload JWT ke `req.user`. " +
+      "Saat ini `authMiddleware` belum dipasang pada route project, sehingga endpoint yang belum dilindungi tetap dapat diakses tanpa token.",
   },
   servers: [
     {
@@ -67,7 +68,9 @@ export const openApiSpec = {
         tags: ["Vendor Auth"],
         summary: "Login vendor admin",
         description:
-          "Melakukan autentikasi berdasarkan `username` dan `password` pada koleksi `vendor_admin`, lalu mengembalikan JWT token (`expiresIn: 1d`).",
+          "Melakukan autentikasi berdasarkan `username` dan `password` pada koleksi `vendor_admin`, lalu mengembalikan JWT token (`expiresIn: 1d`). " +
+          "Payload token berisi `_id`, `username`, serta `role` dan `fullName` bila tersedia. " +
+          "Middleware `authMiddleware` memvalidasi payload tersebut sebagai `UserPayload`.",
         requestBody: {
           required: true,
           content: {
@@ -193,7 +196,9 @@ export const openApiSpec = {
         tags: ["Vendor Auth"],
         summary: "Ambil profil user aktif (Belum diimplementasikan)",
         description:
-          "**Catatan:** Handler `me` pada `src/controllers/authController.ts` saat ini masih kosong (belum diimplementasikan) dan `authMiddleware` pada `src/routes/authRoutes.ts` masih di-comment. Memanggil endpoint ini belum mengembalikan response.",
+          "**Catatan:** Handler `me` pada `src/controllers/authController.ts` saat ini masih kosong (belum diimplementasikan). " +
+          "`authMiddleware` sudah disesuaikan, tetapi belum dipasang pada `src/routes/authRoutes.ts`. " +
+          "Ketika dipasang, payload terverifikasi tersedia di `req.user`.",
         security: [{}, { bearerAuth: [] }],
         responses: {
           "200": {
@@ -202,7 +207,14 @@ export const openApiSpec = {
           },
           "401": {
             description:
-              "Rencana response ketika token tidak valid / tidak ada setelah `authMiddleware` diaktifkan.",
+              "Rencana response ketika header Bearer tidak ada atau token tidak valid/kedaluwarsa.",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/UnauthorizedResponse",
+                },
+              },
+            },
           },
         },
       },
@@ -627,7 +639,8 @@ export const openApiSpec = {
         scheme: "bearer",
         bearerFormat: "JWT",
         description:
-          "Token JWT yang diperoleh dari endpoint `/api/vendor_auth/login` (opsional saat ini karena `authMiddleware` masih di-comment).",
+          "Token JWT dari `/api/vendor_auth/login`. Format header: `Authorization: Bearer <token>`. " +
+          "Token diverifikasi oleh `authMiddleware` menggunakan `JWT_SECRET`; payload yang valid harus berisi `_id` dan `username`.",
       },
     },
     parameters: {
@@ -644,6 +657,52 @@ export const openApiSpec = {
       },
     },
     schemas: {
+      JwtPayload: {
+        type: "object",
+        required: ["_id", "username"],
+        description:
+          "Payload JWT yang diterima `verifyToken` dan tersedia pada `req.user` setelah `authMiddleware` berhasil.",
+        properties: {
+          _id: {
+            type: "string",
+            description: "ObjectId admin dalam bentuk string",
+            example: "67f1a2b3c4d5e6f7a8b9c0d1",
+          },
+          username: {
+            type: "string",
+            example: "admin_sims",
+          },
+          role: {
+            type: "string",
+            enum: ["super_admin", "staff", "admin", "super_service"],
+            example: "admin",
+          },
+          fullName: {
+            type: "string",
+            example: "Budi Santoso",
+          },
+          iat: {
+            type: "integer",
+            description: "Waktu token diterbitkan (Unix timestamp)",
+          },
+          exp: {
+            type: "integer",
+            description: "Waktu token kedaluwarsa (Unix timestamp)",
+          },
+        },
+      },
+      UnauthorizedResponse: {
+        type: "object",
+        properties: {
+          message: {
+            type: "string",
+            enum: [
+              "Token tidak ditemukan. Gunakan header: Authorization: Bearer <token>",
+              "Token tidak valid atau kadaluarsa",
+            ],
+          },
+        },
+      },
       LoginRequest: {
         type: "object",
         required: ["username", "password"],
