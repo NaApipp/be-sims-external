@@ -12,7 +12,7 @@ export const validate =
     if (!result.success) {
       return res.status(400).json({
         success: false,
-        message: "Validasi Gagal",
+        message_tittle: "Validasi Gagal",
         errors: result.error.issues.map((i) => ({
           field: i.path.slice(1).join("."),
           message: i.message,
