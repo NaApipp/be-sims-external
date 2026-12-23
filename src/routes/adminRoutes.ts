@@ -11,18 +11,24 @@ import {
   addUserAdminSchema,
   updateUserAdminSchema,
 } from "../schema/admin.schema";
-// import { authMiddleware } from "../middleware/authMiddleware";
+import { authMiddleware } from "../lib/middleware/authMiddleware";
 
 const router = Router();
-// message routes
-router.post("/vendor_admin", validate(addUserAdminSchema), addUserAdmin);
-router.get("/vendor_admin", getUserAdmin);
-router.get("/vendor_admin/:_id", getUserAdminByid);
+
+router.post(
+  "/vendor_admin",
+  validate(addUserAdminSchema),
+  authMiddleware,
+  addUserAdmin,
+);
 router.patch(
   "/vendor_admin/:_id",
   validate(updateUserAdminSchema),
+  authMiddleware,
   updateUserAdmin,
-); // public - form kontak
-router.delete("/vendor_admin/:_id", deleteUserAdmin);
+);
+router.get("/vendor_admin", authMiddleware, getUserAdmin);
+router.get("/vendor_admin/:_id", authMiddleware, getUserAdminByid);
+router.delete("/vendor_admin/:_id", authMiddleware, deleteUserAdmin);
 
 export default router;
