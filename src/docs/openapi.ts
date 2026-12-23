@@ -6,8 +6,7 @@ export const openApiSpec = {
     description:
       "Dokumentasi API untuk layanan SIMS (Vendor Auth, Konsultasi/Pesan, dan Manajemen Vendor Admin).\n\n" +
       "**Autentikasi:** Kirim token dari `/api/vendor_auth/login` pada header `Authorization: Bearer <token>`. " +
-      "Middleware autentikasi memverifikasi token dengan `JWT_SECRET` dan menetapkan payload JWT ke `req.user`. " +
-      "Saat ini `authMiddleware` belum dipasang pada route project, sehingga endpoint yang belum dilindungi tetap dapat diakses tanpa token.",
+      "Middleware autentikasi memverifikasi token dengan `JWT_SECRET` dan menetapkan payload JWT ke `req.user` pada route yang dilindungi.",
   },
   servers: [
     {
@@ -162,7 +161,7 @@ export const openApiSpec = {
         summary: "Logout vendor admin",
         description:
           "Menghapus cookie `token` (jika ada) dan mengatur header `Cache-Control: no-store`. Karena JWT bersifat stateless, client tetap perlu menghapus token dari penyimpanan lokal.",
-        security: [{}, { bearerAuth: [] }],
+        security: [],
         responses: {
           "200": {
             description: "Logout berhasil",
@@ -194,16 +193,13 @@ export const openApiSpec = {
     "/api/vendor_auth/me": {
       get: {
         tags: ["Vendor Auth"],
-        summary: "Ambil profil user aktif (Belum diimplementasikan)",
+        summary: "Ambil profil user aktif",
         description:
-          "**Catatan:** Handler `me` pada `src/controllers/authController.ts` saat ini masih kosong (belum diimplementasikan). " +
-          "`authMiddleware` sudah disesuaikan, tetapi belum dipasang pada `src/routes/authRoutes.ts`. " +
-          "Ketika dipasang, payload terverifikasi tersedia di `req.user`.",
-        security: [{}, { bearerAuth: [] }],
+          "Mengembalikan profil dari payload JWT yang telah diverifikasi oleh `authMiddleware`.",
+        security: [{ bearerAuth: [] }],
         responses: {
           "200": {
-            description:
-              "Rencana response profil user ketika handler sudah diimplementasikan (saat ini belum aktif).",
+            description: "Profil user aktif.",
           },
           "401": {
             description:
@@ -276,8 +272,8 @@ export const openApiSpec = {
         tags: ["Message"],
         summary: "Ambil semua pesan konsultasi",
         description:
-          "Mengambil seluruh dokumen pesan dari koleksi `lp_message`. Saat ini endpoint bersifat publik karena `authMiddleware` masih di-comment.",
-        security: [{}, { bearerAuth: [] }],
+          "Mengambil seluruh dokumen pesan dari koleksi `lp_message`. Endpoint dilindungi oleh `authMiddleware`.",
+        security: [{ bearerAuth: [] }],
         responses: {
           "200": {
             description: "Daftar pesan berhasil diambil",
@@ -317,7 +313,7 @@ export const openApiSpec = {
         summary: "Tambah user vendor admin",
         description:
           "Membuat user admin baru pada koleksi `vendor_admin` dengan validasi `addUserAdminSchema` dan hashing password menggunakan bcrypt.",
-        security: [{}, { bearerAuth: [] }],
+        security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
           content: {
@@ -368,7 +364,7 @@ export const openApiSpec = {
         tags: ["Vendor Admin"],
         summary: "Ambil semua user vendor admin",
         description: "Mengambil seluruh data dari koleksi `vendor_admin`.",
-        security: [{}, { bearerAuth: [] }],
+        security: [{ bearerAuth: [] }],
         responses: {
           "200": {
             description: "Daftar vendor admin berhasil diambil",
@@ -417,7 +413,7 @@ export const openApiSpec = {
         summary: "Ambil detail user vendor admin berdasarkan ID",
         description:
           "Mengambil satu dokumen user vendor admin berdasarkan MongoDB ObjectId (`_id`). Field `passwordHash` dikecualikan dari hasil response.",
-        security: [{}, { bearerAuth: [] }],
+        security: [{ bearerAuth: [] }],
         parameters: [
           {
             $ref: "#/components/parameters/AdminObjectId",
@@ -490,7 +486,7 @@ export const openApiSpec = {
         description:
           "Memperbarui data user vendor admin berdasarkan MongoDB ObjectId (`_id`) dengan validasi `updateUserAdminSchema`. " +
           "Sesuai schema saat ini, seluruh field pada body wajib dikirim.",
-        security: [{}, { bearerAuth: [] }],
+        security: [{ bearerAuth: [] }],
         parameters: [
           {
             $ref: "#/components/parameters/AdminObjectId",
@@ -567,7 +563,7 @@ export const openApiSpec = {
         summary: "Hapus user vendor admin",
         description:
           "Menghapus satu user vendor admin dari koleksi `vendor_admin` berdasarkan MongoDB ObjectId (`_id`).",
-        security: [{}, { bearerAuth: [] }],
+        security: [{ bearerAuth: [] }],
         parameters: [
           {
             $ref: "#/components/parameters/AdminObjectId",

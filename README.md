@@ -2,6 +2,7 @@
 
 Backend REST API untuk layanan **SIMS** berbasis **Express**, **TypeScript**, dan **MongoDB**, dengan validasi input menggunakan **Zod** serta dokumentasi interaktif menggunakan **Swagger / OpenAPI 3.0.3**. Project ini siap dijalankan secara lokal maupun dideploy sebagai serverless function di **Vercel**.
 
+
 ---
 
 ## Tech Stack
@@ -118,7 +119,7 @@ Pada environment Vercel (`process.env.VERCEL`), Swagger UI otomatis memuat aset 
 | --- | --- | --- |
 | `POST` | `/api/vendor_auth/login` | Login menggunakan `username` & `password`, mengembalikan data user dan JWT `token` |
 | `POST` | `/api/vendor_auth/logout` | Menghapus cookie `token` dan mengatur `Cache-Control: no-store` |
-| `GET` | `/api/vendor_auth/me` | Mengambil profil user aktif *(handler saat ini masih kosong / belum diimplementasikan)* |
+| `GET` | `/api/vendor_auth/me` | Mengambil profil user aktif dari JWT |
 
 ### Message / Konsultasi (`/api/message`)
 | Method | Endpoint | Deskripsi |
@@ -155,7 +156,6 @@ Project ini dikonfigurasi untuk Vercel melalui `vercel.json`:
 
 ## Catatan Kondisi Kode Saat Ini
 
-- **Autentikasi Route:** `authMiddleware` pada `src/routes/authRoutes.ts`, `src/routes/messageRoutes.ts`, dan `src/routes/adminRoutes.ts` masih dalam kondisi di-comment, sehingga seluruh endpoint saat ini dapat diakses tanpa Bearer token.
-- **Endpoint `/api/vendor_auth/me`:** Fungsi `me` pada `src/controllers/authController.ts` belum memiliki implementasi.
+- **Autentikasi Route:** `authMiddleware` dipasang pada `GET /api/vendor_auth/me`; route lain yang memakai middleware dapat memerlukannya secara terpisah.
 - **CORS & Origin Check:** Konfigurasi `cors` dan `originCheck` di `src/app.ts` saat ini masih di-comment.
 - **Validasi `POST /api/message`:** Route ini memanggil `validate(consultationSchema)`, di mana `validate.ts` melakukan parsing `{ body, query, params }`, sedangkan `consultationSchema` didefinisikan tanpa wrapper `body`.

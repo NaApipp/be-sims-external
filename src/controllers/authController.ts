@@ -89,10 +89,29 @@ export const logout = (req: Request, res: Response) => {
   return res.status(200).json({
     success: true,
     message:
-      "Logout berhasil. Hapus token dari penyimpanan client; JWT stateless tidak dapat dicabut oleh server.",
+      // "Logout berhasil. Hapus token dari penyimpanan client; JWT stateless tidak dapat dicabut oleh server.",
+      "Logout berhasil.",
   });
 };
 
 // GET PROFILE (protected route)
 export const me = (req: Request, res: Response) => {
+  res.set("Cache-Control", "no-store");
+
+  if (!req.user) {
+    return res.status(401).json({
+      success: false,
+      message: "Token tidak ditemukan atau tidak valid.",
+    });
+  }
+
+  return res.status(200).json({
+    success: true,
+    user: {
+      _id: req.user._id,
+      username: req.user.username,
+      fullName: req.user.fullName,
+      role: req.user.role,
+    },
+  });
 };
