@@ -1,17 +1,20 @@
 import { Request, Response } from "express";
 import bcrypt from "bcryptjs";
+import { ObjectId } from "mongodb";
 import clientPromise from "../lib/mongodb";
 import { generateToken } from "../utils/jwt";
+import { changePasswordSchema } from "../schema/auth.schema";
+
 
 export const login = async (req: Request, res: Response) => {
   try {
     const body = req.body ?? {};
-    const { username, password } = body;
+    const { username, email, password } = body;
 
-    if (!username || !password) {
+    if ((!username && !email) || !password) {
       return res.status(400).json({
         success: false,
-        message: "Username dan password wajib diisi.",
+        message: "Username / Email dan password wajib diisi.",
       });
     }
 
@@ -32,11 +35,18 @@ export const login = async (req: Request, res: Response) => {
       });
     }
 
+    const filter =
+      username && email
+        ? { $or: [{ username }, { email }] }
+        : username
+          ? { username }
+          : { email };
+
     const db = await clientPromise;
     const user = await db
       .db(dbName)
       .collection("vendor_admin")
-      .findOne({ username });
+      .findOne(filter);
 
     if (!user || typeof user.passwordHash !== "string") {
       return res.status(401).json({
@@ -114,4 +124,97 @@ export const me = (req: Request, res: Response) => {
       role: req.user.role,
     },
   });
+};
+
+
+
+
+export const changePassword = async (req: Request, res: Response) => {
+  try {
+    const userId = req.user?._id;
+    if (!userId) {
+      return res.status(401).json({
+        success: false,
+        message: "Token tidak ditemukan atau tidak valid.",
+      });
+    }
+
+    if (!ObjectId.isValid(userId)) {
+      return res.status(400).json({
+        success: false,
+        message: "ID user tidak valid.",
+      });
+    }
+
+    const parsed = changePasswordSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      return res.status(400).json({
+        success: false,
+        message: "Validasi gagal",
+        errors: parsed.error.issues.map((i) => ({
+          field: i.path.join("."),
+          message: i.message,
+        })),
+      });
+    }
+
+    const dbName = process.env.DB_DASHBOARD_ADMIN;
+    if (!dbName) {
+      return res.status(500).json({
+        success: false,
+        message: "Konfigurasi DB_DASHBOARD_ADMIN belum diset.",
+      });
+    }
+
+    const { oldPassword, newPassword } = parsed.data;
+
+    const db = await clientPromise;
+    const collection = db.db(dbName).collection("vendor_admin");
+    const objectId = new ObjectId(userId);
+
+    const user = await collection.findOne({ _id: objectId });
+    if (!user || typeof user.passwordHash !== "string") {
+      return res.status(404).json({
+        success: false,
+        message: "User tidak ditemukan.",
+      });
+    }
+
+    const isMatch = await bcrypt.compare(oldPassword, user.passwordHash);
+    if (!isMatch) {
+      // 400, bukan 401, supaya frontend tidak menganggap sesinya habis
+      return res.status(400).json({
+        success: false,
+        message: "Password lama salah.",
+      });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, 12);
+    const now = new Date();
+
+    await collection.updateOne(
+      { _id: objectId },
+      {
+        $set: {
+          passwordHash,
+          passwordChangedAt: now,
+          "time.updatedAt": now,
+        },
+      },
+    );
+
+    res.set("Cache-Control", "no-store");
+
+    return res.status(200).json({
+      success: true,
+      message: "Password berhasil diubah, silakan login ulang.",
+    });
+  } catch (error) {
+    console.error("changePassword failed:", error);
+
+    return res.status(500).json({
+      success: false,
+      message: "Terjadi kesalahan server",
+    });
+  }
 };
