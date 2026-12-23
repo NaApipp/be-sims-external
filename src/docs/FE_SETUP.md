@@ -22,15 +22,21 @@ Untuk Next.js dapat menggunakan `NEXT_PUBLIC_API_URL`.
 
 ## 2. Autentikasi
 
-API menggunakan JWT Bearer Token.
+API menggunakan JWT Bearer Token yang disimpan pada `sessionStorage` di sisi frontend.
 
 Setelah login, backend mengembalikan token:
 
 ```json
 {
   "success": true,
-  "token": "jwt-token",
-  "user": {}
+  "message": "Login berhasil",
+  "user": {
+    "_id": "...",
+    "username": "...",
+    "fullName": "...",
+    "role": "..."
+  },
+  "token": "jwt-token"
 }
 ```
 
@@ -56,6 +62,7 @@ headers: {
 | POST | `/api/vendor_auth/login` | Tidak |
 | POST | `/api/vendor_auth/logout` | Tidak |
 | GET | `/api/vendor_auth/me` | Bearer token |
+| POST | `/api/vendor_auth/change_password` | Bearer token |
 | POST | `/api/message` | Tidak |
 | GET | `/api/message` | Bearer token |
 | POST | `/api/vendor_admin` | Bearer token |
@@ -66,6 +73,8 @@ headers: {
 
 ## 4. Login
 
+Login mendukung `username` **atau** `email` beserta `password`.
+
 Request:
 
 ```js
@@ -75,7 +84,7 @@ const response = await fetch(`${import.meta.env.VITE_API_URL}/api/vendor_auth/lo
     "Content-Type": "application/json",
   },
   body: JSON.stringify({
-    username: "username",
+    username: "username", // atau kirim email: "admin@example.com"
     password: "password",
   }),
 });
@@ -83,15 +92,15 @@ const response = await fetch(`${import.meta.env.VITE_API_URL}/api/vendor_auth/lo
 const data = await response.json();
 ```
 
-Jika berhasil, simpan token:
+Jika berhasil, simpan token di `sessionStorage`:
 
 ```js
 if (response.ok && data.success) {
-  localStorage.setItem("token", data.token);
+  sessionStorage.setItem("token", data.token);
 }
 ```
 
-Untuk session yang lebih aman terhadap reload, FE dapat menyimpan token di `localStorage`, `sessionStorage`, atau state management. Perhatikan risiko XSS jika menggunakan storage browser.
+Catatan: `sessionStorage` terisolasi per tab dan otomatis terhapus saat tab/browser ditutup. Tetap perhatikan proteksi XSS di frontend.
 
 ## 5. Helper Request
 
@@ -101,7 +110,7 @@ Gunakan helper agar header Bearer tidak perlu ditulis berulang:
 const API_URL = import.meta.env.VITE_API_URL;
 
 async function apiRequest(path, options = {}) {
-  const token = localStorage.getItem("token");
+  const token = sessionStorage.getItem("token");
 
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
@@ -115,11 +124,14 @@ async function apiRequest(path, options = {}) {
   const data = await response.json();
 
   if (response.status === 401) {
-    localStorage.removeItem("token");
+    sessionStorage.removeItem("token");
   }
 
   if (!response.ok) {
-    throw new Error(data.message || "Request gagal");
+    const error = new Error(data.message || data.message_tittle || "Request gagal");
+    error.status = response.status;
+    error.data = data;
+    throw error;
   }
 
   return data;
@@ -141,18 +153,18 @@ const admins = await apiRequest("/api/vendor_admin");
 
 ## 6. Cek Session Saat Aplikasi Dibuka
 
-Setelah FE reload, panggil `/me` untuk memvalidasi token:
+Setelah FE reload pada tab yang sama, panggil `/me` untuk memvalidasi token:
 
 ```js
 async function loadCurrentUser() {
-  const token = localStorage.getItem("token");
+  const token = sessionStorage.getItem("token");
   if (!token) return null;
 
   try {
     const data = await apiRequest("/api/vendor_auth/me");
     return data.user;
   } catch {
-    localStorage.removeItem("token");
+    sessionStorage.removeItem("token");
     return null;
   }
 }
@@ -172,12 +184,78 @@ Saat ini endpoint `/me` mengembalikan:
 }
 ```
 
-## 7. Kirim Pesan Konsultasi
+## 7. Ganti Password (`/api/vendor_auth/change_password`)
 
-Endpoint ini public:
+Endpoint ini protected (`Authorization: Bearer <token>`).
+
+Ketentuan `newPassword`:
+- Minimal 8 karakter, maksimal 72 karakter.
+- Wajib mengandung huruf kecil, huruf besar, dan angka.
+- Tidak boleh sama dengan `oldPassword`.
+
+Request:
 
 ```js
-await fetch(`${API_URL}/api/message`, {
+const data = await apiRequest("/api/vendor_auth/change_password", {
+  method: "POST",
+  body: JSON.stringify({
+    oldPassword: "Password123",
+    newPassword: "NewPassword123",
+  }),
+});
+
+if (data.success) {
+  sessionStorage.removeItem("token");
+  // arahkan user ke halaman login
+}
+```
+
+Response sukses (`200`):
+
+```json
+{
+  "success": true,
+  "message": "Password berhasil diubah, silakan login ulang."
+}
+```
+
+Penanganan error pada frontend:
+- `400` (`"Password lama salah."` atau `"Validasi gagal"` dengan `errors: [{ field, message }]`): tampilkan pesan di form, **jangan** logout user.
+- `401`: token tidak ditemukan/tidak valid, `apiRequest` otomatis menghapus token dari `sessionStorage`.
+
+## 8. Manajemen Vendor Admin (`/api/vendor_admin`)
+
+Seluruh endpoint `/api/vendor_admin` sekarang dilindungi `authMiddleware` (`Authorization: Bearer <token>`).
+
+- `POST /api/vendor_admin`: tambah admin (`username`, `fullName`, `email`, `phoneNumber`, `role`, `password`).
+- `GET /api/vendor_admin`: ambil daftar seluruh admin.
+- `GET /api/vendor_admin/:_id`: ambil detail admin (tanpa `passwordHash`).
+- `PATCH /api/vendor_admin/:_id`: update data admin (seluruh field body wajib dikirim sesuai schema).
+- `DELETE /api/vendor_admin/:_id`: hapus admin.
+
+Nilai `role` yang didukung: `super_admin`, `staff`, `admin`, `super_service`.
+
+Format error validasi (`400`) dari middleware `validate`:
+
+```json
+{
+  "success": false,
+  "message_tittle": "Validasi Gagal",
+  "errors": [
+    {
+      "field": "username",
+      "message": "Username wajib diisi."
+    }
+  ]
+}
+```
+
+## 9. Kirim & Ambil Pesan Konsultasi (`/api/message`)
+
+`POST /api/message` bersifat public:
+
+```js
+const res = await fetch(`${API_URL}/api/message`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
@@ -188,25 +266,40 @@ await fetch(`${API_URL}/api/message`, {
     notes: "Pesan konsultasi minimal 10 karakter.",
   }),
 });
+
+const result = await res.json();
 ```
 
 Nilai `educationLevel` yang didukung: `SD`, `SMP`, `SMA`.
 
-## 8. Logout
+Response sukses (`201`):
 
-JWT pada backend bersifat stateless. Backend tidak mencabut JWT lama; FE harus menghapus token:
+```json
+{
+  "success": true,
+  "message_tittle": "Permintaan berhasil dikirim!",
+  "message": "Terima kasih. Tim kami akan segera menghubungi Anda.",
+  "data": { ... }
+}
+```
+
+`GET /api/message` bersifat protected dan membutuhkan header `Authorization: Bearer <token>`.
+
+## 10. Logout
+
+JWT pada backend bersifat stateless. Backend tidak mencabut JWT lama; FE harus menghapus token dari `sessionStorage`:
 
 ```js
 try {
   await apiRequest("/api/vendor_auth/logout", { method: "POST" });
 } finally {
-  localStorage.removeItem("token");
+  sessionStorage.removeItem("token");
 }
 ```
 
 Kemudian arahkan user ke halaman login.
 
-## 9. Axios (Opsional)
+## 11. Axios (Opsional)
 
 Jika FE menggunakan Axios:
 
@@ -218,7 +311,7 @@ export const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("token");
+  const token = sessionStorage.getItem("token");
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
   }
@@ -229,7 +322,7 @@ api.interceptors.response.use(
   (response) => response,
   (error) => {
     if (error.response?.status === 401) {
-      localStorage.removeItem("token");
+      sessionStorage.removeItem("token");
     }
     return Promise.reject(error);
   },
@@ -244,12 +337,12 @@ const { data } = await api.post("/api/vendor_auth/login", {
   password,
 });
 
-localStorage.setItem("token", data.token);
+sessionStorage.setItem("token", data.token);
 
 const profile = await api.get("/api/vendor_auth/me");
 ```
 
-## 10. Masalah Umum
+## 12. Masalah Umum
 
 ### `401 Token tidak ditemukan`
 
@@ -259,7 +352,7 @@ const profile = await api.get("/api/vendor_auth/me");
 
 ### `401 Token tidak valid atau kadaluarsa`
 
-- Login ulang dan simpan token baru.
+- Login ulang dan simpan token baru ke `sessionStorage`.
 - Token JWT memiliki masa berlaku.
 
 ### CORS error

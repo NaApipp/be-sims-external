@@ -6,7 +6,7 @@ export const openApiSpec = {
     description:
       "Dokumentasi API untuk layanan SIMS (Vendor Auth, Konsultasi/Pesan, dan Manajemen Vendor Admin).\n\n" +
       "**Autentikasi:** Kirim token dari `/api/vendor_auth/login` pada header `Authorization: Bearer <token>`. " +
-      "Middleware autentikasi memverifikasi token dengan `JWT_SECRET` dan menetapkan payload JWT ke `req.user` pada route yang dilindungi.",
+      "Middleware `authMiddleware` memverifikasi token menggunakan `JWT_SECRET` dan menetapkan payload JWT ke `req.user` pada seluruh endpoint yang dilindungi.",
   },
   servers: [
     {
@@ -25,7 +25,7 @@ export const openApiSpec = {
     },
     {
       name: "Vendor Auth",
-      description: "Autentikasi admin vendor (`/api/vendor_auth`)",
+      description: "Autentikasi dan manajemen akun admin vendor (`/api/vendor_auth`)",
     },
     {
       name: "Message",
@@ -67,15 +67,30 @@ export const openApiSpec = {
         tags: ["Vendor Auth"],
         summary: "Login vendor admin",
         description:
-          "Melakukan autentikasi berdasarkan `username` dan `password` pada koleksi `vendor_admin`, lalu mengembalikan JWT token (`expiresIn: 1d`). " +
-          "Payload token berisi `_id`, `username`, serta `role` dan `fullName` bila tersedia. " +
-          "Middleware `authMiddleware` memvalidasi payload tersebut sebagai `UserPayload`.",
+          "Melakukan autentikasi menggunakan `username` atau `email` beserta `password` pada koleksi `vendor_admin`, lalu mengembalikan JWT token (`JWT_EXPIRES_IN`, default `1d`). " +
+          "Payload token berisi `_id`, `username`, serta `role` dan `fullName` bila tersedia.",
         requestBody: {
           required: true,
           content: {
             "application/json": {
               schema: {
                 $ref: "#/components/schemas/LoginRequest",
+              },
+              examples: {
+                byUsername: {
+                  summary: "Login dengan username",
+                  value: {
+                    username: "admin_sims",
+                    password: "Password123",
+                  },
+                },
+                byEmail: {
+                  summary: "Login dengan email",
+                  value: {
+                    email: "admin@example.com",
+                    password: "Password123",
+                  },
+                },
               },
             },
           },
@@ -92,7 +107,7 @@ export const openApiSpec = {
             },
           },
           "400": {
-            description: "Username atau password tidak diisi",
+            description: "Username/email atau password tidak diisi",
             content: {
               "application/json": {
                 schema: {
@@ -100,13 +115,13 @@ export const openApiSpec = {
                 },
                 example: {
                   success: false,
-                  message: "Username dan password wajib diisi.",
+                  message: "Username / Email dan password wajib diisi.",
                 },
               },
             },
           },
           "401": {
-            description: "Username atau password salah",
+            description: "Username/email atau password salah",
             content: {
               "application/json": {
                 schema: {
@@ -160,7 +175,7 @@ export const openApiSpec = {
         tags: ["Vendor Auth"],
         summary: "Logout vendor admin",
         description:
-          "Menghapus cookie `token` (jika ada) dan mengatur header `Cache-Control: no-store`. Karena JWT bersifat stateless, client tetap perlu menghapus token dari penyimpanan lokal.",
+          "Menghapus cookie `token` (jika ada) dan mengatur header `Cache-Control: no-store`. Karena JWT bersifat stateless dan disimpan di `sessionStorage` frontend, client harus menghapus token dari `sessionStorage` setelah logout.",
         security: [],
         responses: {
           "200": {
@@ -179,8 +194,7 @@ export const openApiSpec = {
                     success: { type: "boolean", example: true },
                     message: {
                       type: "string",
-                      example:
-                        "Logout berhasil. Hapus token dari penyimpanan client; JWT stateless tidak dapat dicabut oleh server.",
+                      example: "Logout berhasil.",
                     },
                   },
                 },
@@ -195,19 +209,179 @@ export const openApiSpec = {
         tags: ["Vendor Auth"],
         summary: "Ambil profil user aktif",
         description:
-          "Mengembalikan profil dari payload JWT yang telah diverifikasi oleh `authMiddleware`.",
+          "Mengembalikan profil dari payload JWT yang telah diverifikasi oleh `authMiddleware` dengan header `Cache-Control: no-store`.",
         security: [{ bearerAuth: [] }],
         responses: {
           "200": {
-            description: "Profil user aktif.",
-          },
-          "401": {
-            description:
-              "Rencana response ketika header Bearer tidak ada atau token tidak valid/kedaluwarsa.",
+            description: "Profil user aktif berhasil diambil",
+            headers: {
+              "Cache-Control": {
+                schema: { type: "string", example: "no-store" },
+                description: "Mencegah caching data profil",
+              },
+            },
             content: {
               "application/json": {
                 schema: {
-                  $ref: "#/components/schemas/UnauthorizedResponse",
+                  $ref: "#/components/schemas/MeResponse",
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
+            content: {
+              "application/json": {
+                schema: {
+                  oneOf: [
+                    { $ref: "#/components/schemas/UnauthorizedResponse" },
+                    { $ref: "#/components/schemas/ErrorMessageResponse" },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+    },
+    "/api/vendor_auth/change_password": {
+      post: {
+        tags: ["Vendor Auth"],
+        summary: "Ganti password vendor admin",
+        description:
+          "Mengubah password akun vendor admin yang sedang login (`req.user._id`), memvalidasi `oldPassword` dan `newPassword` menggunakan `changePasswordSchema`, menyimpan `passwordHash` baru, `passwordChangedAt`, dan `time.updatedAt`, serta mengembalikan header `Cache-Control: no-store`.\n\n" +
+          "Setelah berhasil (`200`), frontend harus menghapus token dari `sessionStorage` dan mengarahkan user untuk login ulang.",
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/ChangePasswordRequest",
+              },
+            },
+          },
+        },
+        responses: {
+          "200": {
+            description: "Password berhasil diubah",
+            headers: {
+              "Cache-Control": {
+                schema: { type: "string", example: "no-store" },
+                description: "Mencegah caching response perubahan password",
+              },
+            },
+            content: {
+              "application/json": {
+                schema: {
+                  type: "object",
+                  properties: {
+                    success: { type: "boolean", example: true },
+                    message: {
+                      type: "string",
+                      example:
+                        "Password berhasil diubah, silakan login ulang.",
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "400": {
+            description:
+              "Validasi gagal, ID user pada token tidak valid, atau password lama salah",
+            content: {
+              "application/json": {
+                schema: {
+                  oneOf: [
+                    {
+                      $ref: "#/components/schemas/ChangePasswordValidationErrorResponse",
+                    },
+                    { $ref: "#/components/schemas/ErrorMessageResponse" },
+                  ],
+                },
+                examples: {
+                  validationFailed: {
+                    summary: "Validasi Zod gagal",
+                    value: {
+                      success: false,
+                      message: "Validasi gagal",
+                      errors: [
+                        {
+                          field: "newPassword",
+                          message:
+                            "Password baru tidak boleh sama dengan password lama.",
+                        },
+                      ],
+                    },
+                  },
+                  wrongOldPassword: {
+                    summary: "Password lama salah",
+                    value: {
+                      success: false,
+                      message: "Password lama salah.",
+                    },
+                  },
+                  invalidUserId: {
+                    summary: "ID user tidak valid",
+                    value: {
+                      success: false,
+                      message: "ID user tidak valid.",
+                    },
+                  },
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
+            content: {
+              "application/json": {
+                schema: {
+                  oneOf: [
+                    { $ref: "#/components/schemas/UnauthorizedResponse" },
+                    { $ref: "#/components/schemas/ErrorMessageResponse" },
+                  ],
+                },
+              },
+            },
+          },
+          "404": {
+            description: "User tidak ditemukan",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorMessageResponse",
+                },
+                example: {
+                  success: false,
+                  message: "User tidak ditemukan.",
+                },
+              },
+            },
+          },
+          "500": {
+            description: "Kesalahan konfigurasi environment atau server",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/ErrorMessageResponse",
+                },
+                examples: {
+                  missingDbName: {
+                    summary: "DB_DASHBOARD_ADMIN belum diset",
+                    value: {
+                      success: false,
+                      message: "Konfigurasi DB_DASHBOARD_ADMIN belum diset.",
+                    },
+                  },
+                  serverError: {
+                    summary: "Kesalahan server",
+                    value: {
+                      success: false,
+                      message: "Terjadi kesalahan server",
+                    },
+                  },
                 },
               },
             },
@@ -220,8 +394,7 @@ export const openApiSpec = {
         tags: ["Message"],
         summary: "Kirim pesan konsultasi",
         description:
-          "Endpoint publik untuk mengirim formulir konsultasi ke koleksi `lp_message`.\n\n" +
-          "**Catatan Teknis:** Route ini menggunakan middleware `validate(consultationSchema)` yang mem-parse `{ body, query, params }`, sedangkan `consultationSchema` didefinisikan tanpa wrapper `body`.",
+          "Endpoint publik untuk mengirim formulir konsultasi ke koleksi `lp_message` dengan validasi `consultationSchema`.",
         requestBody: {
           required: true,
           content: {
@@ -250,7 +423,7 @@ export const openApiSpec = {
                 schema: {
                   oneOf: [
                     { $ref: "#/components/schemas/ValidationErrorResponse" },
-                    { $ref: "#/components/schemas/ErrorMessageResponse" },
+                    { $ref: "#/components/schemas/ErrorMessageWithTitleResponse" },
                   ],
                 },
               },
@@ -294,6 +467,16 @@ export const openApiSpec = {
               },
             },
           },
+          "401": {
+            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/UnauthorizedResponse",
+                },
+              },
+            },
+          },
           "500": {
             description: "Terjadi kesalahan server",
             content: {
@@ -312,7 +495,7 @@ export const openApiSpec = {
         tags: ["Vendor Admin"],
         summary: "Tambah user vendor admin",
         description:
-          "Membuat user admin baru pada koleksi `vendor_admin` dengan validasi `addUserAdminSchema` dan hashing password menggunakan bcrypt.",
+          "Membuat user admin baru pada koleksi `vendor_admin` dengan validasi `addUserAdminSchema`, proteksi `authMiddleware`, dan hashing password menggunakan bcrypt.",
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
@@ -348,6 +531,16 @@ export const openApiSpec = {
               },
             },
           },
+          "401": {
+            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/UnauthorizedResponse",
+                },
+              },
+            },
+          },
           "500": {
             description: "Terjadi kesalahan server",
             content: {
@@ -363,7 +556,8 @@ export const openApiSpec = {
       get: {
         tags: ["Vendor Admin"],
         summary: "Ambil semua user vendor admin",
-        description: "Mengambil seluruh data dari koleksi `vendor_admin`.",
+        description:
+          "Mengambil seluruh data dari koleksi `vendor_admin`. Endpoint dilindungi oleh `authMiddleware`.",
         security: [{ bearerAuth: [] }],
         responses: {
           "200": {
@@ -394,6 +588,16 @@ export const openApiSpec = {
               },
             },
           },
+          "401": {
+            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/UnauthorizedResponse",
+                },
+              },
+            },
+          },
           "500": {
             description: "Terjadi kesalahan server",
             content: {
@@ -412,7 +616,7 @@ export const openApiSpec = {
         tags: ["Vendor Admin"],
         summary: "Ambil detail user vendor admin berdasarkan ID",
         description:
-          "Mengambil satu dokumen user vendor admin berdasarkan MongoDB ObjectId (`_id`). Field `passwordHash` dikecualikan dari hasil response.",
+          "Mengambil satu dokumen user vendor admin berdasarkan MongoDB ObjectId (`_id`). Field `passwordHash` dikecualikan dari hasil response. Endpoint dilindungi oleh `authMiddleware`.",
         security: [{ bearerAuth: [] }],
         parameters: [
           {
@@ -446,6 +650,16 @@ export const openApiSpec = {
                 example: {
                   success: false,
                   message: "ID user tidak valid.",
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/UnauthorizedResponse",
                 },
               },
             },
@@ -484,7 +698,7 @@ export const openApiSpec = {
         tags: ["Vendor Admin"],
         summary: "Perbarui data user vendor admin",
         description:
-          "Memperbarui data user vendor admin berdasarkan MongoDB ObjectId (`_id`) dengan validasi `updateUserAdminSchema`. " +
+          "Memperbarui data user vendor admin berdasarkan MongoDB ObjectId (`_id`) dengan validasi `updateUserAdminSchema` dan proteksi `authMiddleware`. " +
           "Sesuai schema saat ini, seluruh field pada body wajib dikirim.",
         security: [{ bearerAuth: [] }],
         parameters: [
@@ -532,6 +746,16 @@ export const openApiSpec = {
               },
             },
           },
+          "401": {
+            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/UnauthorizedResponse",
+                },
+              },
+            },
+          },
           "404": {
             description: "User tidak ditemukan",
             content: {
@@ -562,7 +786,7 @@ export const openApiSpec = {
         tags: ["Vendor Admin"],
         summary: "Hapus user vendor admin",
         description:
-          "Menghapus satu user vendor admin dari koleksi `vendor_admin` berdasarkan MongoDB ObjectId (`_id`).",
+          "Menghapus satu user vendor admin dari koleksi `vendor_admin` berdasarkan MongoDB ObjectId (`_id`). Endpoint dilindungi oleh `authMiddleware`.",
         security: [{ bearerAuth: [] }],
         parameters: [
           {
@@ -596,6 +820,16 @@ export const openApiSpec = {
                 example: {
                   success: false,
                   message: "ID user tidak valid.",
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Token tidak ditemukan, tidak valid, atau kedaluwarsa",
+            content: {
+              "application/json": {
+                schema: {
+                  $ref: "#/components/schemas/UnauthorizedResponse",
                 },
               },
             },
@@ -701,11 +935,18 @@ export const openApiSpec = {
       },
       LoginRequest: {
         type: "object",
-        required: ["username", "password"],
+        required: ["password"],
+        description:
+          "Kirim salah satu dari `username` atau `email` bersama `password`.",
         properties: {
           username: {
             type: "string",
             example: "admin_sims",
+          },
+          email: {
+            type: "string",
+            format: "email",
+            example: "admin@example.com",
           },
           password: {
             type: "string",
@@ -735,6 +976,66 @@ export const openApiSpec = {
           token: {
             type: "string",
             example: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+          },
+        },
+      },
+      MeResponse: {
+        type: "object",
+        properties: {
+          success: { type: "boolean", example: true },
+          user: {
+            type: "object",
+            properties: {
+              _id: { type: "string", example: "67f1a2b3c4d5e6f7a8b9c0d1" },
+              username: { type: "string", example: "admin_sims" },
+              fullName: { type: "string", example: "Budi Santoso" },
+              role: {
+                type: "string",
+                enum: ["super_admin", "staff", "admin", "super_service"],
+                example: "admin",
+              },
+            },
+          },
+        },
+      },
+      ChangePasswordRequest: {
+        type: "object",
+        required: ["oldPassword", "newPassword"],
+        properties: {
+          oldPassword: {
+            type: "string",
+            format: "password",
+            minLength: 1,
+            example: "Password123",
+          },
+          newPassword: {
+            type: "string",
+            format: "password",
+            minLength: 8,
+            maxLength: 72,
+            description:
+              "Minimal 8 karakter, maksimal 72 karakter, harus mengandung huruf kecil, huruf besar, angka, dan tidak boleh sama dengan `oldPassword`.",
+            example: "NewPassword123",
+          },
+        },
+      },
+      ChangePasswordValidationErrorResponse: {
+        type: "object",
+        properties: {
+          success: { type: "boolean", example: false },
+          message: { type: "string", example: "Validasi gagal" },
+          errors: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                field: { type: "string", example: "newPassword" },
+                message: {
+                  type: "string",
+                  example: "Password baru minimal 8 karakter.",
+                },
+              },
+            },
           },
         },
       },
@@ -799,7 +1100,7 @@ export const openApiSpec = {
         type: "object",
         properties: {
           success: { type: "boolean", example: true },
-          success_tittle: {
+          message_tittle: {
             type: "string",
             example: "Permintaan berhasil dikirim!",
           },
@@ -947,16 +1248,16 @@ export const openApiSpec = {
       ValidationErrorResponse: {
         type: "object",
         description:
-          "Format error dari middleware `validate` (field `massage` dan `fiels` sesuai implementasi di `src/lib/middleware/validate.ts`).",
+          "Format error dari middleware `validate` (`src/lib/middleware/validate.ts`).",
         properties: {
           success: { type: "boolean", example: false },
-          massage: { type: "string", example: "Validasi Gagal" },
+          message_tittle: { type: "string", example: "Validasi Gagal" },
           errors: {
             type: "array",
             items: {
               type: "object",
               properties: {
-                fiels: { type: "string", example: "username" },
+                field: { type: "string", example: "username" },
                 message: {
                   type: "string",
                   example: "Username wajib diisi.",
@@ -971,6 +1272,21 @@ export const openApiSpec = {
         properties: {
           success: { type: "boolean", example: false },
           message: { type: "string", example: "Terjadi kesalahan" },
+        },
+      },
+      ErrorMessageWithTitleResponse: {
+        type: "object",
+        properties: {
+          success: { type: "boolean", example: false },
+          message_tittle: {
+            type: "string",
+            example: "Gagal Mengirim Permintaan",
+          },
+          message: {
+            type: "string",
+            example:
+              "Nama Lengkap, Jenjang Pendidikan, Nama Institusi, Contact, dan Catatan wajib di isi.",
+          },
         },
       },
       ServerErrorDetailResponse: {
