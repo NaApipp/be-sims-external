@@ -32,6 +32,7 @@ export const addMessage = async (req: Request, res: Response) => {
     ) {
       return res.status(400).json({
         success: false,
+        message_tittle: "Gagal Mengirim Permintaan",
         message:
           "Nama Lengkap, Jenjang Pendidikan, Nama Institusi, Contact, dan Catatan wajib di isi.",
       });
@@ -59,7 +60,7 @@ export const addMessage = async (req: Request, res: Response) => {
 
     res.status(201).json({
       success: true,
-      success_tittle: "Permintaan berhasil dikirim!",
+      message_tittle: "Permintaan berhasil dikirim!",
       message: "Terima kasih. Tim kami akan segera menghubungi Anda.",
       data: newMessage,
     });
