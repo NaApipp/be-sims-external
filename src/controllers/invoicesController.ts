@@ -480,7 +480,7 @@ export const payInvoice = async (req: Request, res: Response) => {
       { _id: invoice.schoolId },
       {
         $set: {
-          status: "active",
+          status: "paid",
           subscriptionEndsAt,
           updatedAt: now,
         },

@@ -2,7 +2,6 @@ import { Request, Response } from "express";
 import { Db, MongoServerError } from "mongodb";
 import {
   DEFAULT_DUE_DAYS,
-  DEFAULT_TRIAL_DAYS,
   addDaysToDateString,
   escapeRegex,
   getJakartaDateString,
@@ -26,8 +25,7 @@ export interface SchoolDocument {
     whatsapp: string;
   };
   modules: string[];
-  status: "trial" | "active" | "inactive";
-  trialEndsAt: string;
+  status: "unpaid" | "paid" | "cancelled";
   subscriptionEndsAt: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -78,7 +76,6 @@ export const createSchool = async (req: Request, res: Response) => {
     const now = new Date();
     const issuedDate = getJakartaDateString(now);
     const dueDate = addDaysToDateString(issuedDate, DEFAULT_DUE_DAYS);
-    const trialEndsAt = addDaysToDateString(issuedDate, DEFAULT_TRIAL_DAYS);
 
     const schoolDoc: SchoolDocument = {
       name,
@@ -89,8 +86,7 @@ export const createSchool = async (req: Request, res: Response) => {
       billingCycle,
       pic,
       modules: moduleIds,
-      status: "trial",
-      trialEndsAt,
+      status: "unpaid",
       subscriptionEndsAt: null,
       createdAt: now,
       updatedAt: now,
@@ -174,9 +170,9 @@ export const getSchoolStats = async (req: Request, res: Response) => {
       .toArray();
 
     const counts: Record<string, number> = {
-      active: 0,
-      trial: 0,
-      inactive: 0,
+      unpaid: 0,
+      paid: 0,
+      cancelled: 0,
     };
     let total = 0;
 
@@ -191,9 +187,9 @@ export const getSchoolStats = async (req: Request, res: Response) => {
       success: true,
       data: {
         total,
-        active: counts.active,
-        trial: counts.trial,
-        inactive: counts.inactive,
+        unpaid: counts.unpaid,
+        paid: counts.paid,
+        cancelled: counts.cancelled,
       },
     });
   } catch (error) {
@@ -209,7 +205,7 @@ export const getSchools = async (req: Request, res: Response) => {
 
     const filter: Record<string, unknown> = {};
     const status = typeof req.query.status === "string" ? req.query.status.trim() : "";
-    if (status && ["active", "trial", "inactive"].includes(status)) {
+    if (status && ["unpaid", "paid", "cancelled"].includes(status)) {
       filter.status = status;
     }
 
@@ -242,7 +238,6 @@ export const getSchools = async (req: Request, res: Response) => {
       studentCount: doc.studentCount ?? null,
       modules: doc.modules,
       status: doc.status,
-      trialEndsAt: doc.trialEndsAt,
       billingCycle: doc.billingCycle,
     }));
 
@@ -295,7 +290,6 @@ export const getSchoolById = async (req: Request, res: Response) => {
         city: doc.city ?? null,
         studentCount: doc.studentCount ?? null,
         status: doc.status,
-        trialEndsAt: doc.trialEndsAt,
         billingCycle: doc.billingCycle,
         pic: doc.pic,
         modules: doc.modules,
