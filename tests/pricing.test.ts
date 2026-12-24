@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateInvoicePricing } from "../src/utils/pricing";
+import { calculateInvoicePricing, getPublicModules } from "../src/utils/pricing";
 import { generateInvoicePdfBuffer } from "../src/utils/pdf";
+import { buildInvoiceReminderEmail } from "../src/utils/emailTemplate";
 import {
   DEFAULT_DUE_DAYS,
   DEFAULT_TRIAL_DAYS,
@@ -192,4 +193,48 @@ test("generateInvoicePdfBuffer produces valid PDF 1.4 header and footer", () => 
   assert.ok(pdfText.includes("INV/SIMS/2026/12/0143"));
   assert.ok(pdfText.includes("Rp 10.178.700"));
   assert.ok(pdfText.trimEnd().endsWith("%%EOF"));
+});
+
+test("buildInvoiceReminderEmail generates escaped HTML and text fallback", () => {
+  const pricing = calculateInvoicePricing("yearly", [
+    "core",
+    "schedule",
+    "attendance",
+    "grading",
+    "dapodik",
+  ]);
+  const email = buildInvoiceReminderEmail({
+    invoiceNumber: "INV/SIMS/2026/12/0143",
+    schoolName: "SMA <Bina> & Bangsa",
+    picName: "Dra. Ratna Sari",
+    billingCycle: "yearly",
+    dueDate: "2027-01-07",
+    items: pricing.items,
+    subtotal: pricing.subtotal,
+    discountPercent: pricing.discountPercent,
+    taxPercent: pricing.taxPercent,
+    tax: pricing.tax,
+    total: pricing.total,
+  });
+
+  assert.ok(email.subject.includes("INV/SIMS/2026/12/0143"));
+  assert.ok(email.html.includes("SMA &lt;Bina&gt; &amp; Bangsa"));
+  assert.ok(email.html.includes("Rp 10.178.700"));
+  assert.ok(email.html.includes("Data Induk Siswa &amp; Guru (Inti)"));
+  assert.ok(email.text.includes("Total Tagihan: Rp 10.178.700"));
+});
+
+test("catalog includes homeroom_account module and calculates its yearly pricing", () => {
+  const modules = getPublicModules();
+  const homeroom = modules.find((m) => m.id === "homeroom_account");
+  assert.ok(homeroom);
+  assert.equal(homeroom.name, "Kelola Wali Kelas & Akun");
+  assert.equal(homeroom.price, 150000);
+  assert.equal(homeroom.type, "monthly");
+
+  const pricing = calculateInvoicePricing("yearly", ["core", "homeroom_account"]);
+  // (350.000 + 150.000) * 12 * 0.85 = 5.100.000; + PPN 11% (561.000) = 5.661.000
+  assert.equal(pricing.subtotal, 5100000);
+  assert.equal(pricing.tax, 561000);
+  assert.equal(pricing.total, 5661000);
 });
