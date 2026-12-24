@@ -15,6 +15,7 @@ import {
 } from "../utils/invoice";
 import { generateNextInvoiceNumber, getDashboardDb } from "../utils/db";
 import { generateInvoicePdfBuffer } from "../utils/pdf";
+import { buildInvoiceReminderEmail } from "../utils/emailTemplate";
 import {
   BillingCycle,
   PricedInvoiceItem,
@@ -579,11 +580,25 @@ export const sendInvoiceReminder = async (req: Request, res: Response) => {
       if (channel === "email" && resendApiKey && school?.pic?.email) {
         try {
           const resend = new Resend(resendApiKey);
+          const emailContent = buildInvoiceReminderEmail({
+            invoiceNumber: invoice.number,
+            schoolName: invoice.schoolName,
+            picName: school.pic.name,
+            billingCycle: invoice.billingCycle,
+            dueDate: invoice.dueDate,
+            items: invoice.items,
+            subtotal: invoice.subtotal,
+            discountPercent: invoice.discountPercent,
+            taxPercent: invoice.taxPercent,
+            tax: invoice.tax,
+            total: invoice.total,
+          });
           const { error: resendError } = await resend.emails.send({
             from: resendFrom,
             to: school.pic.email,
-            subject: `Pengingat Tagihan SIMS ${invoice.number}`,
-            text: `Halo ${school.pic.name}, tagihan ${invoice.number} untuk ${invoice.schoolName} sebesar Rp ${invoice.total.toLocaleString("id-ID")} jatuh tempo pada ${invoice.dueDate}.`,
+            subject: emailContent.subject,
+            html: emailContent.html,
+            text: emailContent.text,
           });
           if (resendError) {
             status = "failed";
