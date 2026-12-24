@@ -22,7 +22,7 @@ export const consultationSchema = z.object({
       .min(3, "Nama institusi minimal 3 karakter.")
       .max(150, "Nama institusi maksimal 150 karakter."),
 
-    educationLevel: z.enum(["SD", "SMP", "SMA"], {
+    educationLevel: z.enum(["SD", "SMP", "SMA", "YAYASAN"], {
       error: "Jenjang pendidikan wajib dipilih.",
     }),
 
