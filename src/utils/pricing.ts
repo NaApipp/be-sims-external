@@ -76,6 +76,16 @@ export const MODULE_CATALOG: readonly CatalogModule[] = [
     required: false,
     isActive: true,
   },
+  {
+    id: "homeroom_account",
+    name: "Kelola Wali Kelas & Akun",
+    invoiceName: "Manajemen Wali Kelas & Akun",
+    description: "Penugasan wali kelas serta pengelolaan akun guru, siswa & staf.",
+    price: 150000,
+    type: "monthly",
+    required: false,
+    isActive: true,
+  },
 ];
 
 const MODULE_MAP = new Map<string, CatalogModule>(
