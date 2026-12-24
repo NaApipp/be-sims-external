@@ -2836,7 +2836,7 @@
           },
           "trialEndsAt": {
             "type": "string",
-            "example": "2027-01-07"
+            "example": "2027-01-23"
           },
           "billingCycle": {
             "type": "string",

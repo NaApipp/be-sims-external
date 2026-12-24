@@ -2140,7 +2140,7 @@ export const openApiSpec = {
             example: ["core", "attendance", "dapodik"],
           },
           status: { type: "string", enum: ["trial", "active", "inactive"], example: "trial" },
-          trialEndsAt: { type: "string", example: "2027-01-07" },
+          trialEndsAt: { type: "string", example: "2027-01-23" },
           billingCycle: { type: "string", enum: ["yearly", "monthly"], example: "yearly" },
         },
       },
