@@ -71,6 +71,29 @@ export function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
+/**
+ * Mengubah nama sekolah menjadi nama database MongoDB yang valid (huruf kecil, snake_case, maks 63 karakter).
+ */
+export function formatSchoolDbName(
+  schoolName: string,
+  fallbackId?: string,
+): string {
+  const sanitized = schoolName
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 63)
+    .replace(/_+$/g, "");
+
+  if (sanitized) {
+    return sanitized;
+  }
+
+  return fallbackId ? `school_${fallbackId}` : "school_db";
+}
+
 export function parseObjectId(id: string): ObjectId | null {
   if (typeof id !== "string" || !ObjectId.isValid(id)) {
     return null;

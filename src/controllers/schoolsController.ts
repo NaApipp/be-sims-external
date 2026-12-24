@@ -26,6 +26,7 @@ export interface SchoolDocument {
   };
   modules: string[];
   status: "unpaid" | "paid" | "cancelled";
+  dbName?: string | null;
   subscriptionEndsAt: string | null;
   createdAt: Date;
   updatedAt: Date;

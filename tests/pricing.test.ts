@@ -6,6 +6,7 @@ import { buildInvoiceReminderEmail } from "../src/utils/emailTemplate";
 import {
   DEFAULT_DUE_DAYS,
   addDaysToDateString,
+  formatSchoolDbName,
   isInvoiceOverdue,
 } from "../src/utils/invoice";
 import { previewInvoiceSchema } from "../src/schema/invoice.schema";
@@ -231,4 +232,13 @@ test("catalog includes homeroom_account module and calculates its yearly pricing
   assert.equal(pricing.subtotal, 5100000);
   assert.equal(pricing.tax, 561000);
   assert.equal(pricing.total, 5661000);
+});
+
+test("formatSchoolDbName sanitizes school names into valid MongoDB database names", () => {
+  assert.equal(formatSchoolDbName("SMA Bina Bangsa"), "sma_bina_bangsa");
+  assert.equal(
+    formatSchoolDbName("SMK Negeri 1 / Jakarta (Pusat)."),
+    "smk_negeri_1_jakarta_pusat",
+  );
+  assert.equal(formatSchoolDbName("!!!", "abc123"), "school_abc123");
 });

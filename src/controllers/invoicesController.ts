@@ -13,7 +13,11 @@ import {
   parsePagination,
   sendApiError,
 } from "../utils/invoice";
-import { generateNextInvoiceNumber, getDashboardDb } from "../utils/db";
+import {
+  ensureSchoolDatabase,
+  generateNextInvoiceNumber,
+  getDashboardDb,
+} from "../utils/db";
 import { generateInvoicePdfBuffer } from "../utils/pdf";
 import { buildInvoiceReminderEmail } from "../utils/emailTemplate";
 import {
@@ -476,11 +480,25 @@ export const payInvoice = async (req: Request, res: Response) => {
       invoice.billingCycle,
     );
 
+    const schoolNameForDb = school?.name ?? invoice.schoolName;
+    const provisionedDbName = await ensureSchoolDatabase({
+      schoolId: invoice.schoolId.toString(),
+      name: schoolNameForDb,
+      npsn: school?.npsn ?? "",
+      level: school?.level ?? "",
+      billingCycle: invoice.billingCycle,
+      modules: school?.modules ?? invoice.items.map((item) => item.moduleId),
+      subscriptionEndsAt,
+      pic: school?.pic ?? { name: "", email: "", whatsapp: "" },
+      existingDbName: school?.dbName ?? null,
+    });
+
     await schoolsCol.updateOne(
       { _id: invoice.schoolId },
       {
         $set: {
           status: "paid",
+          dbName: provisionedDbName,
           subscriptionEndsAt,
           updatedAt: now,
         },
@@ -492,6 +510,7 @@ export const payInvoice = async (req: Request, res: Response) => {
       data: {
         invoiceId: invoiceId.toString(),
         status: "paid",
+        dbName: provisionedDbName,
       },
     });
   } catch (error) {
