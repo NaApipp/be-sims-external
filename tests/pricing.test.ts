@@ -1,0 +1,156 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { calculateInvoicePricing } from "../src/utils/pricing";
+import { generateInvoicePdfBuffer } from "../src/utils/pdf";
+import {
+  DEFAULT_DUE_DAYS,
+  addDaysToDateString,
+  isInvoiceOverdue,
+} from "../src/utils/invoice";
+import { previewInvoiceSchema } from "../src/schema/invoice.schema";
+
+test("UI 1 example: yearly core, schedule, attendance, grading, dapodik equals 10.178.700", () => {
+  const result = calculateInvoicePricing("yearly", [
+    "core",
+    "schedule",
+    "attendance",
+    "grading",
+    "dapodik",
+  ]);
+
+  assert.equal(result.discountPercent, 15);
+  assert.equal(result.taxPercent, 11);
+  assert.equal(result.subtotal, 9170000);
+  assert.equal(result.tax, 1008700);
+  assert.equal(result.total, 10178700);
+
+  assert.deepEqual(
+    result.items.map((item) => ({
+      moduleId: item.moduleId,
+      name: item.name,
+      amount: item.amount,
+    })),
+    [
+      {
+        moduleId: "core",
+        name: "Data Induk Siswa & Guru (Inti)",
+        amount: 3570000,
+      },
+      {
+        moduleId: "schedule",
+        name: "Jadwal Pelajaran Terpusat",
+        amount: 1530000,
+      },
+      {
+        moduleId: "attendance",
+        name: "Absensi Digital & Rekap",
+        amount: 1530000,
+      },
+      {
+        moduleId: "grading",
+        name: "Penilaian, Leger & Rapor",
+        amount: 2040000,
+      },
+      {
+        moduleId: "dapodik",
+        name: "Pendampingan Migrasi Dapodik",
+        amount: 500000,
+      },
+    ],
+  );
+});
+
+test("UI 3 examples match yearly pricing calculations", () => {
+  // SMK Telkom Harapan: 4 modul (core, schedule, attendance, grading) = Rp 9.623.700
+  const inv141 = calculateInvoicePricing("yearly", [
+    "core",
+    "schedule",
+    "attendance",
+    "grading",
+  ]);
+  assert.equal(inv141.total, 9623700);
+
+  // SMA Negeri 1 Nusantara: 5 modul bulanan (core, schedule, attendance, grading, mobile) = Rp 11.888.100
+  const inv139 = calculateInvoicePricing("yearly", [
+    "core",
+    "schedule",
+    "attendance",
+    "grading",
+    "mobile",
+  ]);
+  assert.equal(inv139.total, 11888100);
+});
+
+test("monthly billing cycle applies 0% discount and 11% tax", () => {
+  const result = calculateInvoicePricing("monthly", ["core", "dapodik"]);
+
+  assert.equal(result.discountPercent, 0);
+  assert.equal(result.subtotal, 850000);
+  assert.equal(result.tax, 93500);
+  assert.equal(result.total, 943500);
+});
+
+test("calculateInvoicePricing rejects missing core, duplicates, or unknown IDs", () => {
+  assert.throws(
+    () => calculateInvoicePricing("yearly", ["schedule"]),
+    /core/,
+  );
+  assert.throws(
+    () => calculateInvoicePricing("yearly", ["core", "core"]),
+    /duplikat/i,
+  );
+  assert.throws(
+    () => calculateInvoicePricing("yearly", ["core", "unknown"]),
+    /tidak valid/i,
+  );
+});
+
+test("previewInvoiceSchema validates UI 1 payload and dueDate adds 14 days", () => {
+  const parsed = previewInvoiceSchema.safeParse({
+    body: {
+      billingCycle: "yearly",
+      moduleIds: ["core", "schedule", "attendance", "grading", "dapodik"],
+    },
+  });
+  assert.equal(parsed.success, true);
+
+  assert.equal(
+    addDaysToDateString("2026-12-23", DEFAULT_DUE_DAYS),
+    "2027-01-06",
+  );
+  assert.equal(isInvoiceOverdue("unpaid", "2026-12-20", "2026-12-24"), true);
+  assert.equal(isInvoiceOverdue("paid", "2026-12-20", "2026-12-24"), false);
+});
+
+test("generateInvoicePdfBuffer produces valid PDF 1.4 header and footer", () => {
+  const pricing = calculateInvoicePricing("yearly", [
+    "core",
+    "schedule",
+    "attendance",
+    "grading",
+    "dapodik",
+  ]);
+  const pdf = generateInvoicePdfBuffer({
+    number: "INV/SIMS/2026/12/0143",
+    schoolName: "SMA Bina Bangsa",
+    npsn: "20108876",
+    picName: "Dra. Ratna Sari",
+    picEmail: "tu@smabinabangsa.sch.id",
+    billingCycle: "yearly",
+    issuedDate: "2026-12-24",
+    dueDate: "2027-01-07",
+    status: "unpaid",
+    items: pricing.items,
+    subtotal: pricing.subtotal,
+    discountPercent: pricing.discountPercent,
+    taxPercent: pricing.taxPercent,
+    tax: pricing.tax,
+    total: pricing.total,
+  });
+
+  const pdfText = pdf.toString("utf8");
+  assert.ok(pdfText.startsWith("%PDF-1.4\n"));
+  assert.ok(pdfText.includes("INV/SIMS/2026/12/0143"));
+  assert.ok(pdfText.includes("Rp 10.178.700"));
+  assert.ok(pdfText.trimEnd().endsWith("%%EOF"));
+});
