@@ -62,7 +62,7 @@ const rawCreateSchoolBodySchema = z.object({
       error: "Jenjang pendidikan tidak valid.",
     })
     .optional(),
-  city: z.string().trim().max(100).nullable().optional(),
+  address: z.string().trim().max(100).nullable().optional(),
   studentCount: z.preprocess(
     (val) => {
       if (val === "" || val === undefined || val === null) return null;

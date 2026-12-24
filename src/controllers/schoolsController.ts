@@ -16,7 +16,7 @@ export interface SchoolDocument {
   name: string;
   npsn: string;
   level: string;
-  city: string | null;
+  address: string | null;
   studentCount: number | null;
   billingCycle: BillingCycle;
   pic: {
@@ -47,7 +47,7 @@ export const createSchool = async (req: Request, res: Response) => {
     const name: string = (body.name ?? body.schoolName).trim();
     const npsn: string = body.npsn.trim();
     const level: string = body.level ?? body.educationLevel;
-    const city: string | null = body.city?.trim() || null;
+    const address: string | null = body.address?.trim() || null;
     const studentCount: number | null =
       typeof body.studentCount === "number" ? body.studentCount : null;
     const billingCycle: BillingCycle = body.billingCycle;
@@ -82,7 +82,7 @@ export const createSchool = async (req: Request, res: Response) => {
       name,
       npsn,
       level,
-      city,
+      address,
       studentCount,
       billingCycle,
       pic,
@@ -235,7 +235,7 @@ export const getSchools = async (req: Request, res: Response) => {
       name: doc.name,
       npsn: doc.npsn,
       level: doc.level,
-      city: doc.city ?? null,
+      address: doc.address ?? null,
       studentCount: doc.studentCount ?? null,
       modules: doc.modules,
       status: doc.status,
@@ -288,7 +288,7 @@ export const getSchoolById = async (req: Request, res: Response) => {
         name: doc.name,
         npsn: doc.npsn,
         level: doc.level,
-        city: doc.city ?? null,
+        address: doc.address ?? null,
         studentCount: doc.studentCount ?? null,
         status: doc.status,
         billingCycle: doc.billingCycle,
