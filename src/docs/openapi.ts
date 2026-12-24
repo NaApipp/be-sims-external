@@ -952,6 +952,15 @@ export const openApiSpec = {
                       type: "one_time",
                       required: false,
                     },
+                    {
+                      id: "homeroom_account",
+                      name: "Kelola Wali Kelas & Akun",
+                      description:
+                        "Penugasan wali kelas serta pengelolaan akun guru, siswa & staf.",
+                      price: 150000,
+                      type: "monthly",
+                      required: false,
+                    },
                   ],
                 },
               },
