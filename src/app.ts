@@ -4,9 +4,14 @@ import cors from "cors";
 import authRoutes from "./routes/authRoutes";
 import messageRoutes from "./routes/messageRoutes";
 import adminRoutes from "./routes/adminRoutes";
+import moduleRoutes from "./routes/moduleRoutes";
+import schoolRoutes from "./routes/schoolRoutes";
+import invoiceRoutes from "./routes/invoiceRoutes";
+import sidebarRoutes from "./routes/sidebarRoutes";
 import swaggerRoutes from "./docs/swagger";
 // import { originCheck } from "./middleware/originMiddleware";
 import { allowedOrigins } from "./utils/origin";
+
 
 const app = express();
 
@@ -34,6 +39,11 @@ app.get("/", (req: Request, res: Response) => {
 app.use("/api/vendor_auth", authRoutes);
 app.use("/api/message", messageRoutes);
 app.use("/api", adminRoutes);
+app.use("/api", moduleRoutes);
+app.use("/api", schoolRoutes);
+app.use("/api", invoiceRoutes);
+app.use("/api", sidebarRoutes);
+
 app.use(swaggerRoutes);
 
 export default app;
