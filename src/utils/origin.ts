@@ -3,6 +3,7 @@ export const allowedOrigins = [
   "http://localhost:3000",
   "https://lp-sims-one.vercel.app",
   "https://dashboard-admin-sistem-mauve.vercel.app",
+  "https://dashboard-sistem-sekolah-lfzg.vercel.app",
 ];
 
 export const isAllowedOrigin = (origin?: string) => {
