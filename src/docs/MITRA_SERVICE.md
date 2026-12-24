@@ -40,7 +40,7 @@ Alur lapisan: `route → validasi → controller → service → repository`. At
 
 ## 3. Konvensi
 
-- Base URL: `/api/v1`
+- Base URL: `/api`
 - Format: JSON dengan field `camelCase`, kolom database `snake_case`
 - Uang: **integer rupiah** (`350000`), tanpa desimal
 - Waktu: ISO 8601. Tanggal bisnis memakai zona `Asia/Jakarta`
@@ -86,6 +86,7 @@ Alur lapisan: `route → validasi → controller → service → repository`. At
 | `grading` | Penilaian & Rapor | 200000 | monthly | tidak |
 | `mobile` | Portal Siswa Mobile | 200000 | monthly | tidak |
 | `dapodik` | Migrasi Dapodik | 500000 | one_time | tidak |
+| `homeroom_account` | Kelola Wali Kelas & Akun | 150000 | monthly | tidak |
 
 Status wajib untuk `core` adalah **(asumsi)**.
 
@@ -125,9 +126,9 @@ Contoh (core, schedule, attendance, grading, dapodik):
 
 | Status | Arti |
 |---|---|
-| `trial` | Baru didaftarkan, invois pertama belum lunas **(asumsi)** |
-| `active` | Langganan berjalan |
-| `inactive` | Nonaktif atau ditangguhkan |
+| `unpaid` | Baru didaftarkan, tagihan belum dibayar |
+| `paid` | Tagihan sudah lunas |
+| `cancelled` | Dibatalkan |
 
 **Invois** yang disimpan: `unpaid`, `paid`, `cancelled`.
 
@@ -158,7 +159,7 @@ erDiagram
 | Tabel | Kolom utama |
 |---|---|
 | `users` | id, name, email (unik), password_hash, role |
-| `schools` | id, name, npsn (unik), level, city, status, trial_ends_at, student_count (nullable), created_at |
+| `schools` | id, name, npsn (unik), level, city, status, student_count (nullable), subscription_ends_at (nullable), created_at |
 | `school_contacts` | id, school_id, name, email, whatsapp |
 | `modules` | id, name, description, price, type, is_required, is_active |
 | `subscriptions` | id, school_id (unik), billing_cycle, started_at, ends_at |
@@ -188,7 +189,7 @@ Index: `schools(status)`, `invoices(status, due_date)`, `invoices(school_id)`.
 |---|---|---|
 | Halaman dibuka | `GET /schools/stats`, `GET /schools` | Isi kartu dan tabel |
 | Klik tab / cari / pindah halaman | `GET /schools?...` | Perbarui tabel |
-| Atur Fitur | `GET /schools/:id`, `GET /modules` | Buka form modul |
+| Atur Fitur | `GET /schools/:id`, `GET /module` | Buka form modul |
 | Simpan fitur | `PUT /schools/:id/modules` | Muat ulang tabel |
 | Terbitkan Invois | `POST /invoices` | Muat ulang tabel dan sidebar |
 | Tambah Mitra & Custom Fitur | tidak ada | Pindah halaman |
@@ -197,7 +198,7 @@ Index: `schools(status)`, `invoices(status, due_date)`, `invoices(school_id)`.
 
 | Aksi | Endpoint | Setelah sukses |
 |---|---|---|
-| Halaman dibuka | `GET /modules` | Tampilkan modul |
+| Halaman dibuka | `GET /module` | Tampilkan modul |
 | Centang modul / ganti siklus | `POST /invoices/preview` | Perbarui panel kanan |
 | Simpan Mitra & Terbitkan Invois | `POST /schools` | Tampilkan nomor invois |
 | Cetak / Unduh Invois | `GET /invoices/:id/pdf` | Aktif setelah disimpan |
@@ -211,7 +212,7 @@ Saran FE: beri debounce pada preview, dan nonaktifkan tombol simpan selama reque
 |---|---|---|
 | Halaman dibuka | `GET /invoices/stats`, `GET /invoices` | Isi kartu dan tabel |
 | Klik tab / cari | `GET /invoices?...` | Perbarui tabel |
-| Buat Invois Baru | `GET /schools`, `GET /modules`, `POST /invoices/preview`, `POST /invoices` | Muat ulang |
+| Buat Invois Baru | `GET /schools`, `GET /module`, `POST /invoices/preview`, `POST /invoices` | Muat ulang |
 | Kirim Pengingat | `POST /invoices/:id/reminders` | Tampilkan notifikasi |
 | Unduh PDF | `GET /invoices/:id/pdf` | Unduh file |
 | Tandai Lunas (**belum ada di UI**) | `POST /invoices/:id/payments` | Muat ulang kartu, tabel, sidebar |
@@ -246,12 +247,13 @@ Response `204`, hapus cookie dan sesi.
 
 ### 7.3 Katalog
 
-#### `GET /modules`
+#### `GET /module`
 Hanya modul aktif.
 ```json
 { "data": [
   { "id": "core", "name": "Data Induk & Dasbor Inti", "description": "Siswa, guru, kelas & tahun ajaran.", "price": 350000, "type": "monthly", "required": true },
-  { "id": "dapodik", "name": "Migrasi Dapodik", "description": "Impor awal data siswa & guru.", "price": 500000, "type": "one_time", "required": false }
+  { "id": "dapodik", "name": "Migrasi Dapodik", "description": "Impor awal data siswa & guru.", "price": 500000, "type": "one_time", "required": false },
+  { "id": "homeroom_account", "name": "Kelola Wali Kelas & Akun", "description": "Penugasan wali kelas serta pengelolaan akun guru, siswa & staf.", "price": 150000, "type": "monthly", "required": false }
 ] }
 ```
 
@@ -259,14 +261,14 @@ Hanya modul aktif.
 
 #### `GET /schools/stats`
 ```json
-{ "data": { "total": 142, "active": 114, "trial": 19, "inactive": 9 } }
+{ "data": { "total": 142, "unpaid": 19, "paid": 114, "cancelled": 9 } }
 ```
 
 #### `GET /schools`
 
 | Query | Keterangan |
 |---|---|
-| `status` | `active`, `trial`, `inactive`. Kosong berarti semua |
+| `status` | `unpaid`, `paid`, `cancelled`. Kosong berarti semua |
 | `search` | Nama atau NPSN |
 | `page`, `limit` | Pagination |
 
@@ -276,7 +278,7 @@ Hanya modul aktif.
     "id": "sch_01", "name": "SMA Kartika Wijaya", "npsn": "20531120",
     "city": "Surabaya", "studentCount": 640,
     "modules": ["core", "attendance", "dapodik"],
-    "status": "trial", "trialEndsAt": "2026-12-26"
+    "status": "unpaid"
   }],
   "meta": { "page": 1, "limit": 20, "total": 1 }
 }
@@ -286,7 +288,7 @@ Hanya modul aktif.
 ```json
 { "data": {
   "id": "sch_01", "name": "SMA Kartika Wijaya", "npsn": "20531120",
-  "level": "SMA", "city": "Surabaya", "status": "trial", "billingCycle": "yearly",
+  "level": "SMA", "city": "Surabaya", "status": "unpaid", "billingCycle": "yearly",
   "pic": { "name": "Budi", "email": "tu@kartika.sch.id", "whatsapp": "081200000000" },
   "modules": ["core", "attendance", "dapodik"]
 } }
@@ -369,7 +371,7 @@ Tidak menyimpan apa pun.
 
 | Query | Keterangan |
 |---|---|
-| `status` | `unpaid`, `paid`. Kosong berarti semua |
+| `status` | `unpaid`, `paid`, `cancelled`. Kosong berarti semua |
 | `search` | Nomor invois atau nama sekolah |
 | `page`, `limit` | Pagination |
 
