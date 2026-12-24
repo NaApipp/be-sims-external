@@ -579,12 +579,16 @@ export const sendInvoiceReminder = async (req: Request, res: Response) => {
       if (channel === "email" && resendApiKey && school?.pic?.email) {
         try {
           const resend = new Resend(resendApiKey);
-          await resend.emails.send({
+          const { error: resendError } = await resend.emails.send({
             from: resendFrom,
             to: school.pic.email,
             subject: `Pengingat Tagihan SIMS ${invoice.number}`,
             text: `Halo ${school.pic.name}, tagihan ${invoice.number} untuk ${invoice.schoolName} sebesar Rp ${invoice.total.toLocaleString("id-ID")} jatuh tempo pada ${invoice.dueDate}.`,
           });
+          if (resendError) {
+            status = "failed";
+            errorMessage = resendError.message ?? "Gagal mengirim email.";
+          }
         } catch (err) {
           status = "failed";
           errorMessage =
