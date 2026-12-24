@@ -4,10 +4,12 @@ import { calculateInvoicePricing } from "../src/utils/pricing";
 import { generateInvoicePdfBuffer } from "../src/utils/pdf";
 import {
   DEFAULT_DUE_DAYS,
+  DEFAULT_TRIAL_DAYS,
   addDaysToDateString,
   isInvoiceOverdue,
 } from "../src/utils/invoice";
 import { previewInvoiceSchema } from "../src/schema/invoice.schema";
+import { createSchoolSchema } from "../src/schema/school.schema";
 
 test("UI 1 example: yearly core, schedule, attendance, grading, dapodik equals 10.178.700", () => {
   const result = calculateInvoicePricing("yearly", [
@@ -118,8 +120,45 @@ test("previewInvoiceSchema validates UI 1 payload and dueDate adds 14 days", () 
     addDaysToDateString("2026-12-23", DEFAULT_DUE_DAYS),
     "2027-01-06",
   );
+  assert.equal(DEFAULT_TRIAL_DAYS, 30);
+  assert.equal(
+    addDaysToDateString("2026-12-24", DEFAULT_TRIAL_DAYS),
+    "2027-01-23",
+  );
   assert.equal(isInvoiceOverdue("unpaid", "2026-12-20", "2026-12-24"), true);
   assert.equal(isInvoiceOverdue("paid", "2026-12-20", "2026-12-24"), false);
+});
+
+test("createSchoolSchema accepts city and studentCount as number, string, or empty", () => {
+  const basePayload = {
+    name: "SMA Bina Bangsa",
+    npsn: "20108876",
+    level: "SMA",
+    billingCycle: "yearly",
+    pic: {
+      name: "Dra. Ratna Sari",
+      email: "tu@smabinabangsa.sch.id",
+      whatsapp: "081200000000",
+    },
+    moduleIds: ["core", "schedule"],
+  };
+
+  const withStringCount = createSchoolSchema.safeParse({
+    body: { ...basePayload, city: "Jakarta", studentCount: "640" },
+  });
+  assert.equal(withStringCount.success, true);
+  if (withStringCount.success) {
+    assert.equal(withStringCount.data.body.city, "Jakarta");
+    assert.equal(withStringCount.data.body.studentCount, 640);
+  }
+
+  const withEmptyCount = createSchoolSchema.safeParse({
+    body: { ...basePayload, city: "", studentCount: "" },
+  });
+  assert.equal(withEmptyCount.success, true);
+  if (withEmptyCount.success) {
+    assert.equal(withEmptyCount.data.body.studentCount, null);
+  }
 });
 
 test("generateInvoicePdfBuffer produces valid PDF 1.4 header and footer", () => {
