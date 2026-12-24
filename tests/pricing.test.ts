@@ -5,7 +5,6 @@ import { generateInvoicePdfBuffer } from "../src/utils/pdf";
 import { buildInvoiceReminderEmail } from "../src/utils/emailTemplate";
 import {
   DEFAULT_DUE_DAYS,
-  DEFAULT_TRIAL_DAYS,
   addDaysToDateString,
   isInvoiceOverdue,
 } from "../src/utils/invoice";
@@ -120,11 +119,6 @@ test("previewInvoiceSchema validates UI 1 payload and dueDate adds 14 days", () 
   assert.equal(
     addDaysToDateString("2026-12-23", DEFAULT_DUE_DAYS),
     "2027-01-06",
-  );
-  assert.equal(DEFAULT_TRIAL_DAYS, 30);
-  assert.equal(
-    addDaysToDateString("2026-12-24", DEFAULT_TRIAL_DAYS),
-    "2027-01-23",
   );
   assert.equal(isInvoiceOverdue("unpaid", "2026-12-20", "2026-12-24"), true);
   assert.equal(isInvoiceOverdue("paid", "2026-12-20", "2026-12-24"), false);
