@@ -1090,7 +1090,7 @@
           "Schools"
         ],
         "summary": "Ambil statistik sekolah mitra",
-        "description": "Mengembalikan jumlah sekolah total, aktif, uji coba, dan nonaktif.",
+        "description": "Mengembalikan jumlah sekolah total, unpaid, paid, dan cancelled.",
         "security": [
           {
             "bearerAuth": []
@@ -1115,15 +1115,15 @@
                           "type": "integer",
                           "example": 142
                         },
-                        "active": {
-                          "type": "integer",
-                          "example": 114
-                        },
-                        "trial": {
+                        "unpaid": {
                           "type": "integer",
                           "example": 19
                         },
-                        "inactive": {
+                        "paid": {
+                          "type": "integer",
+                          "example": 114
+                        },
+                        "cancelled": {
                           "type": "integer",
                           "example": 9
                         }
@@ -1165,9 +1165,9 @@
             "schema": {
               "type": "string",
               "enum": [
-                "active",
-                "trial",
-                "inactive"
+                "unpaid",
+                "paid",
+                "cancelled"
               ]
             }
           },
@@ -2836,15 +2836,11 @@
           "status": {
             "type": "string",
             "enum": [
-              "trial",
-              "active",
-              "inactive"
+              "unpaid",
+              "paid",
+              "cancelled"
             ],
-            "example": "trial"
-          },
-          "trialEndsAt": {
-            "type": "string",
-            "example": "2027-01-23"
+            "example": "unpaid"
           },
           "billingCycle": {
             "type": "string",

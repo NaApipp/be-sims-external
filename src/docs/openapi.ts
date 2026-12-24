@@ -993,7 +993,7 @@ export const openApiSpec = {
       get: {
         tags: ["Schools"],
         summary: "Ambil statistik sekolah mitra",
-        description: "Mengembalikan jumlah sekolah total, aktif, uji coba, dan nonaktif.",
+        description: "Mengembalikan jumlah sekolah total, unpaid, paid, dan cancelled.",
         security: [{ bearerAuth: [] }],
         responses: {
           "200": {
@@ -1008,9 +1008,9 @@ export const openApiSpec = {
                       type: "object",
                       properties: {
                         total: { type: "integer", example: 142 },
-                        active: { type: "integer", example: 114 },
-                        trial: { type: "integer", example: 19 },
-                        inactive: { type: "integer", example: 9 },
+                        unpaid: { type: "integer", example: 19 },
+                        paid: { type: "integer", example: 114 },
+                        cancelled: { type: "integer", example: 9 },
                       },
                     },
                   },
@@ -1038,7 +1038,7 @@ export const openApiSpec = {
           {
             name: "status",
             in: "query",
-            schema: { type: "string", enum: ["active", "trial", "inactive"] },
+            schema: { type: "string", enum: ["unpaid", "paid", "cancelled"] },
           },
           {
             name: "search",
@@ -2148,8 +2148,7 @@ export const openApiSpec = {
             items: { type: "string" },
             example: ["core", "attendance", "dapodik"],
           },
-          status: { type: "string", enum: ["trial", "active", "inactive"], example: "trial" },
-          trialEndsAt: { type: "string", example: "2027-01-23" },
+          status: { type: "string", enum: ["unpaid", "paid", "cancelled"], example: "unpaid" },
           billingCycle: { type: "string", enum: ["yearly", "monthly"], example: "yearly" },
         },
       },
