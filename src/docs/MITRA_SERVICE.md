@@ -159,7 +159,7 @@ erDiagram
 | Tabel | Kolom utama |
 |---|---|
 | `users` | id, name, email (unik), password_hash, role |
-| `schools` | id, name, npsn (unik), level, city, status, student_count (nullable), subscription_ends_at (nullable), created_at |
+| `schools` | id, name, npsn (unik), level, city, status, db_name (nullable), student_count (nullable), subscription_ends_at (nullable), created_at |
 | `school_contacts` | id, school_id, name, email, whatsapp |
 | `modules` | id, name, description, price, type, is_required, is_active |
 | `subscriptions` | id, school_id (unik), billing_cycle, started_at, ends_at |
@@ -409,26 +409,31 @@ Response `200`, `Content-Type: application/pdf`, `Content-Disposition: attachmen
 ```json
 { "data": { "sentAt": "2026-12-24T10:00:00+07:00", "channels": ["email"] } }
 ```
-Jeda 24 jam per invois dan channel **(asumsi)**. Error: `409 INVOICE_ALREADY_PAID`, `429 REMINDER_COOLDOWN`. Catat juga pengiriman yang gagal.
+- Untuk channel `email`, jika `RESEND_API_KEY` dikonfigurasi, email dikirim melalui Resend menggunakan template HTML profesional (`buildInvoiceReminderEmail`) beserta fallback plain text.
+- Jeda 24 jam per invois dan channel. Error: `409 INVOICE_ALREADY_PAID`, `409 INVOICE_CANCELLED`, `429 REMINDER_COOLDOWN`, `502 REMINDER_DELIVERY_FAILED`. Catat juga pengiriman yang gagal di `invoice_reminders`.
 
 #### `POST /invoices/:id/payments`
 ```json
 { "amount": 10178700, "paidAt": "2026-12-24", "method": "bank_transfer", "note": "Transfer sudah dicek" }
 ```
 ```json
-{ "data": { "invoiceId": "inv_143", "status": "paid" } }
+{ "data": { "invoiceId": "inv_143", "status": "paid", "dbName": "sma_bina_bangsa" } }
 ```
-Error: `409 INVOICE_ALREADY_PAID`, `422 AMOUNT_MISMATCH`. Pembayaran sebagian belum didukung **(asumsi)**.
+Error: `400 VALIDATION_ERROR`, `404 NOT_FOUND`, `409 INVOICE_ALREADY_PAID`, `409 INVOICE_CANCELLED`, `422 AMOUNT_MISMATCH`. Pembayaran sebagian belum didukung **(asumsi)**.
 
-## 8. Fungsi inti pembayaran
+## 8. Fungsi inti pembayaran & auto-provisioning database
 
-`markInvoicePaid(invoiceId, payment)` dalam satu transaksi:
+Saat `POST /invoices/:id/payments` dijalankan:
 
-1. Kunci baris invois (`SELECT ... FOR UPDATE`).
-2. Pastikan status `unpaid` dan nominal sama dengan total.
-3. Simpan `payments`, termasuk siapa yang mengonfirmasi.
-4. Ubah invois menjadi `paid` dan isi `paid_at`.
-5. Aktifkan sekolah dan perpanjang `ends_at` langganan.
+1. Validasi status invois (`unpaid`) dan pastikan nominal sama dengan `total`.
+2. Ubah status invois menjadi `paid` secara atomik (`findOneAndUpdate` dengan syarat `status: "unpaid"`) dan isi `paidAt` / `paidDate`.
+3. Simpan catatan transaksi pada koleksi `payments`, termasuk `confirmedBy`.
+4. Hitung perpanjangan `subscriptionEndsAt` (+12 bulan untuk `yearly`, +1 bulan untuk `monthly`).
+5. **Auto-create database MongoDB sekolah** melalui `ensureSchoolDatabase`:
+   - Nama database dinormalisasi dengan `formatSchoolDbName` (huruf kecil, `snake_case`, maks. 63 karakter, contoh: `"SMA Bina Bangsa"` → `"sma_bina_bangsa"`).
+   - Bersifat idempoten: jika `dbName` sudah ada di dokumen sekolah, database tersebut digunakan kembali.
+   - Melakukan upsert dokumen awal di koleksi `school_profile` (`_id: "profile"`) berisi `schoolId`, `name`, `npsn`, `level`, `billingCycle`, `modules`, `subscriptionEndsAt`, dan `pic`.
+6. Perbarui dokumen sekolah pada koleksi `schools` (`status: "paid"`, `dbName`, `subscriptionEndsAt`, `updatedAt`).
 
 ## 9. Rencana payment gateway
 

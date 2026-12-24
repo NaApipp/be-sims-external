@@ -1418,7 +1418,12 @@ export const openApiSpec = {
     "/api/invoices/{id}/payments": {
       post: {
         tags: ["Invoices"],
-        summary: "Konfirmasi pembayaran manual (tandai invois lunas)",
+        summary: "Konfirmasi pembayaran manual (tandai invois lunas & auto-create DB sekolah)",
+        description:
+          "Mengonfirmasi pembayaran manual secara atomik (`unpaid` -> `paid`), mencatat transaksi ke koleksi `payments`, " +
+          "mengubah status sekolah menjadi `paid`, memperpanjang `subscriptionEndsAt` sesuai `billingCycle` (+12 bulan untuk `yearly`, +1 bulan untuk `monthly`), " +
+          "serta **otomatis membuat database MongoDB** sesuai nama sekolah secara idempoten (format `snake_case` huruf kecil, maks. 63 karakter, contoh: `\"SMA Bina Bangsa\"` -> `\"sma_bina_bangsa\"`). " +
+          "Database diinisialisasi dengan dokumen awal pada koleksi `school_profile` (`_id: \"profile\"`) dan nama database disimpan ke field `dbName` pada koleksi `schools`.",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/ResourceObjectId" }],
         requestBody: {
@@ -1431,7 +1436,8 @@ export const openApiSpec = {
         },
         responses: {
           "200": {
-            description: "Invois ditandai lunas dan langganan sekolah diaktifkan",
+            description:
+              "Invois ditandai lunas, status sekolah menjadi `paid`, langganan diperpanjang, dan database sekolah dibuat/dipastikan tersedia",
             content: {
               "application/json": {
                 schema: {
@@ -1441,8 +1447,13 @@ export const openApiSpec = {
                     data: {
                       type: "object",
                       properties: {
-                        invoiceId: { type: "string" },
+                        invoiceId: { type: "string", example: "67f1a2b3c4d5e6f7a8b9c0d2" },
                         status: { type: "string", example: "paid" },
+                        dbName: {
+                          type: "string",
+                          description: "Nama database MongoDB sekolah yang dibuat atau digunakan kembali",
+                          example: "sma_bina_bangsa",
+                        },
                       },
                     },
                   },
@@ -1450,8 +1461,29 @@ export const openApiSpec = {
               },
             },
           },
+          "400": {
+            description: "ID invois atau body pembayaran tidak valid",
+            content: {
+              "application/json": {
+                schema: {
+                  oneOf: [
+                    { $ref: "#/components/schemas/ValidationErrorResponse" },
+                    { $ref: "#/components/schemas/CodeErrorResponse" },
+                  ],
+                },
+              },
+            },
+          },
+          "404": {
+            description: "Invois tidak ditemukan",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
           "409": {
-            description: "Invois sudah lunas atau dibatalkan",
+            description: "Invois sudah lunas (`INVOICE_ALREADY_PAID`) atau dibatalkan (`INVOICE_CANCELLED`)",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/CodeErrorResponse" },
@@ -1459,7 +1491,15 @@ export const openApiSpec = {
             },
           },
           "422": {
-            description: "Nominal pembayaran tidak sesuai total tagihan",
+            description: "Nominal pembayaran tidak sesuai total tagihan (`AMOUNT_MISMATCH`)",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
+          "500": {
+            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/CodeErrorResponse" },
@@ -1473,6 +1513,10 @@ export const openApiSpec = {
       post: {
         tags: ["Invoices"],
         summary: "Kirim pengingat tagihan invois",
+        description:
+          "Mengirim pengingat tagihan ke PIC sekolah dan mencatat riwayatnya pada koleksi `invoice_reminders`. " +
+          "Untuk channel `email`, jika `RESEND_API_KEY` dikonfigurasi, email dikirim melalui Resend menggunakan template HTML profesional (`buildInvoiceReminderEmail`) beserta fallback plain text. " +
+          "Diberlakukan jeda cooldown 24 jam per invois dan channel.",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/ResourceObjectId" }],
         requestBody: {
@@ -1517,7 +1561,7 @@ export const openApiSpec = {
             },
           },
           "409": {
-            description: "Invois sudah lunas atau dibatalkan",
+            description: "Invois sudah lunas (`INVOICE_ALREADY_PAID`) atau dibatalkan (`INVOICE_CANCELLED`)",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/CodeErrorResponse" },
@@ -1525,7 +1569,15 @@ export const openApiSpec = {
             },
           },
           "429": {
-            description: "Jeda pengiriman pengingat 24 jam belum terpenuhi",
+            description: "Jeda pengiriman pengingat 24 jam belum terpenuhi (`REMINDER_COOLDOWN`)",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
+          "502": {
+            description: "Pengiriman pengingat ke provider eksternal gagal (`REMINDER_DELIVERY_FAILED`)",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/CodeErrorResponse" },
