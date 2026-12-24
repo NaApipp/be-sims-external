@@ -33,7 +33,7 @@ app.use(express.json());
 // app.use(originCheck);
 
 app.get("/", (req: Request, res: Response) => {
-  res.json({ message: "API Tenant SIMS Active" });
+  res.json({ message: "API Tenant for SIMS Is Active" });
 });
 
 // app.use("/api/vendor_auth", authRoutes);
