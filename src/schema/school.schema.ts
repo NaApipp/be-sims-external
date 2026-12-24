@@ -62,8 +62,23 @@ const rawCreateSchoolBodySchema = z.object({
       error: "Jenjang pendidikan tidak valid.",
     })
     .optional(),
-  city: z.string().trim().max(100).optional(),
-  studentCount: z.number().int().nonnegative().nullable().optional(),
+  city: z.string().trim().max(100).nullable().optional(),
+  studentCount: z.preprocess(
+    (val) => {
+      if (val === "" || val === undefined || val === null) return null;
+      if (typeof val === "string") {
+        const trimmed = val.trim();
+        return trimmed === "" ? null : Number(trimmed);
+      }
+      return val;
+    },
+    z
+      .number({ error: "Jumlah siswa harus berupa angka." })
+      .int("Jumlah siswa harus berupa bilangan bulat.")
+      .nonnegative("Jumlah siswa tidak boleh negatif.")
+      .nullable()
+      .optional(),
+  ),
   billingCycle: z.enum(["yearly", "monthly"], {
     error: "Siklus tagihan wajib dipilih (yearly atau monthly).",
   }),

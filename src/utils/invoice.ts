@@ -3,7 +3,7 @@ import { BillingCycle } from "./pricing";
 
 export const JAKARTA_TIME_ZONE = "Asia/Jakarta";
 export const DEFAULT_DUE_DAYS = 14;
-export const DEFAULT_TRIAL_DAYS = 14;
+export const DEFAULT_TRIAL_DAYS = 30;
 
 /**
  * Mengambil tanggal kalender (YYYY-MM-DD) pada zona waktu Asia/Jakarta.
