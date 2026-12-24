@@ -1,4 +1,4 @@
-# API SIMS
+# API Tenant SIMS
 
 Backend REST API untuk layanan **SIMS** berbasis **Express**, **TypeScript**, dan **MongoDB**, dengan validasi input menggunakan **Zod** serta dokumentasi interaktif menggunakan **Swagger / OpenAPI 3.0.3**. Project ini siap dijalankan secara lokal maupun dideploy sebagai serverless function di **Vercel**.
 
