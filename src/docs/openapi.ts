@@ -4,7 +4,7 @@ export const openApiSpec = {
     title: "API SIMS Documentation",
     version: "1.0.0",
     description:
-      "Dokumentasi API untuk layanan SIMS (Vendor Auth, Konsultasi/Pesan, Manajemen Vendor Admin, dan Katalog Modul).\n\n" +
+      "Dokumentasi API untuk layanan SIMS (Vendor Auth, Konsultasi/Pesan, Manajemen Vendor Admin, Katalog Modul, Mitra Sekolah, Invois & Tagihan, serta Sidebar Counts).\n\n" +
       "**Autentikasi:** Kirim token dari `/api/vendor_auth/login` pada header `Authorization: Bearer <token>`. " +
       "Middleware `authMiddleware` memverifikasi token menggunakan `JWT_SECRET` dan menetapkan payload JWT ke `req.user` pada seluruh endpoint yang dilindungi.",
   },
@@ -1026,6 +1026,14 @@ export const openApiSpec = {
               },
             },
           },
+          "500": {
+            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
         },
       },
     },
@@ -1084,13 +1092,22 @@ export const openApiSpec = {
               },
             },
           },
+          "500": {
+            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
         },
       },
       post: {
         tags: ["Schools"],
         summary: "Tambah mitra sekolah baru dan terbitkan invois pertama",
         description:
-          "Menyimpan data sekolah mitra dan langsung menerbitkan invois pertama dengan perhitungan harga dari `calculateInvoicePricing`.",
+          "Menyimpan data sekolah mitra dengan status awal `unpaid` dan langsung menerbitkan invois pertama dengan perhitungan harga dari `calculateInvoicePricing`. " +
+          "Jika pembuatan invois gagal, dokumen sekolah yang baru dibuat akan di-rollback.",
         security: [{ bearerAuth: [] }],
         requestBody: {
           required: true,
@@ -1117,8 +1134,24 @@ export const openApiSpec = {
               },
             },
           },
+          "401": {
+            description: "Token tidak ditemukan atau tidak valid",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
+              },
+            },
+          },
           "409": {
-            description: "NPSN sudah terdaftar",
+            description: "NPSN sudah terdaftar (`NPSN_EXISTS`)",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
+          "500": {
+            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/CodeErrorResponse" },
@@ -1157,8 +1190,24 @@ export const openApiSpec = {
               },
             },
           },
+          "401": {
+            description: "Token tidak ditemukan atau tidak valid",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
+              },
+            },
+          },
           "404": {
             description: "Sekolah tidak ditemukan",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
+          "500": {
+            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/CodeErrorResponse" },
@@ -1172,6 +1221,8 @@ export const openApiSpec = {
       put: {
         tags: ["Schools"],
         summary: "Perbarui daftar modul aktif sekolah",
+        description:
+          "Mengganti seluruh daftar modul aktif sekolah. Wajib menyertakan modul `core`, tanpa ID duplikat.",
         security: [{ bearerAuth: [] }],
         parameters: [{ $ref: "#/components/parameters/ResourceObjectId" }],
         requestBody: {
@@ -1216,8 +1267,37 @@ export const openApiSpec = {
               },
             },
           },
+          "400": {
+            description: "Validasi modul atau ID sekolah tidak valid",
+            content: {
+              "application/json": {
+                schema: {
+                  oneOf: [
+                    { $ref: "#/components/schemas/ValidationErrorResponse" },
+                    { $ref: "#/components/schemas/CodeErrorResponse" },
+                  ],
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Token tidak ditemukan atau tidak valid",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
+              },
+            },
+          },
           "404": {
             description: "Sekolah tidak ditemukan",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
+          "500": {
+            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/CodeErrorResponse" },
@@ -1259,6 +1339,22 @@ export const openApiSpec = {
               },
             },
           },
+          "401": {
+            description: "Token tidak ditemukan atau tidak valid",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
+              },
+            },
+          },
+          "500": {
+            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
         },
       },
     },
@@ -1287,6 +1383,22 @@ export const openApiSpec = {
                     },
                   },
                 },
+              },
+            },
+          },
+          "401": {
+            description: "Token tidak ditemukan atau tidak valid",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
+              },
+            },
+          },
+          "500": {
+            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
               },
             },
           },
@@ -1340,6 +1452,22 @@ export const openApiSpec = {
               },
             },
           },
+          "401": {
+            description: "Token tidak ditemukan atau tidak valid",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
+              },
+            },
+          },
+          "500": {
+            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
         },
       },
       post: {
@@ -1378,8 +1506,46 @@ export const openApiSpec = {
               },
             },
           },
+          "400": {
+            description: "Validasi gagal atau `schoolId` tidak valid",
+            content: {
+              "application/json": {
+                schema: {
+                  oneOf: [
+                    { $ref: "#/components/schemas/ValidationErrorResponse" },
+                    { $ref: "#/components/schemas/CodeErrorResponse" },
+                  ],
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Token tidak ditemukan atau tidak valid",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
+              },
+            },
+          },
+          "404": {
+            description: "Sekolah tidak ditemukan",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
           "409": {
-            description: "Masih ada invois unpaid atau modul sekali bayar sudah ditagih",
+            description:
+              "Masih ada invois `unpaid` untuk siklus yang sama (`UNPAID_INVOICE_EXISTS`) atau modul `one_time` sudah pernah ditagih (`ONE_TIME_MODULE_ALREADY_BILLED`)",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
+          "500": {
+            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/CodeErrorResponse" },
@@ -1404,8 +1570,32 @@ export const openApiSpec = {
               },
             },
           },
+          "400": {
+            description: "ID invois tidak valid",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
+          "401": {
+            description: "Token tidak ditemukan atau tidak valid",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
+              },
+            },
+          },
           "404": {
             description: "Invois tidak ditemukan",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
+          "500": {
+            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/CodeErrorResponse" },
@@ -1471,6 +1661,14 @@ export const openApiSpec = {
                     { $ref: "#/components/schemas/CodeErrorResponse" },
                   ],
                 },
+              },
+            },
+          },
+          "401": {
+            description: "Token tidak ditemukan atau tidak valid",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
               },
             },
           },
@@ -1560,6 +1758,35 @@ export const openApiSpec = {
               },
             },
           },
+          "400": {
+            description: "ID invois atau payload tidak valid",
+            content: {
+              "application/json": {
+                schema: {
+                  oneOf: [
+                    { $ref: "#/components/schemas/ValidationErrorResponse" },
+                    { $ref: "#/components/schemas/CodeErrorResponse" },
+                  ],
+                },
+              },
+            },
+          },
+          "401": {
+            description: "Token tidak ditemukan atau tidak valid",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
+              },
+            },
+          },
+          "404": {
+            description: "Invois tidak ditemukan",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
           "409": {
             description: "Invois sudah lunas (`INVOICE_ALREADY_PAID`) atau dibatalkan (`INVOICE_CANCELLED`)",
             content: {
@@ -1570,6 +1797,14 @@ export const openApiSpec = {
           },
           "429": {
             description: "Jeda pengiriman pengingat 24 jam belum terpenuhi (`REMINDER_COOLDOWN`)",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
+              },
+            },
+          },
+          "500": {
+            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
             content: {
               "application/json": {
                 schema: { $ref: "#/components/schemas/CodeErrorResponse" },
@@ -1612,6 +1847,22 @@ export const openApiSpec = {
                     },
                   },
                 },
+              },
+            },
+          },
+          "401": {
+            description: "Token tidak ditemukan atau tidak valid",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/UnauthorizedResponse" },
+              },
+            },
+          },
+          "500": {
+            description: "Terjadi kesalahan server (`INTERNAL_ERROR`)",
+            content: {
+              "application/json": {
+                schema: { $ref: "#/components/schemas/CodeErrorResponse" },
               },
             },
           },
@@ -1831,7 +2082,7 @@ export const openApiSpec = {
           },
           educationLevel: {
             type: "string",
-            enum: ["SD", "SMP", "SMA"],
+            enum: ["SD", "SMP", "SMA", "YAYASAN"],
             example: "SMA",
           },
           notes: {
@@ -1854,7 +2105,7 @@ export const openApiSpec = {
           contact: { type: "string", example: "081234567890" },
           educationLevel: {
             type: "string",
-            enum: ["SD", "SMP", "SMA"],
+            enum: ["SD", "SMP", "SMA", "YAYASAN"],
             example: "SMA",
           },
           date: {
@@ -2136,16 +2387,40 @@ export const openApiSpec = {
       CreateSchoolRequest: {
         type: "object",
         required: ["name", "npsn", "level", "billingCycle", "pic", "moduleIds"],
+        description:
+          "Mendukung alias `schoolName` untuk `name`, `educationLevel` untuk `level`, serta `modules` untuk `moduleIds`. " +
+          "Field `pic` wajib berupa object nested `{ name, email, whatsapp }`.",
         properties: {
-          name: { type: "string", example: "SMA Bina Bangsa" },
-          npsn: { type: "string", example: "20108876" },
+          name: {
+            type: "string",
+            minLength: 3,
+            maxLength: 150,
+            example: "SMA Bina Bangsa",
+          },
+          npsn: {
+            type: "string",
+            pattern: "^\\d{8}$",
+            description: "Wajib tepat 8 digit angka dan unik",
+            example: "20108876",
+          },
           level: {
             type: "string",
             enum: ["SD", "SMP", "SMA", "SMK", "MA", "YAYASAN"],
             example: "SMA",
           },
-          address: { type: "string", example: "Jl. Merdeka No. 1, Jakarta" },
-          studentCount: { type: "integer", nullable: true, example: 640 },
+          address: {
+            type: "string",
+            nullable: true,
+            maxLength: 100,
+            example: "Jl. Merdeka No. 1, Jakarta",
+          },
+          studentCount: {
+            type: "integer",
+            nullable: true,
+            minimum: 0,
+            description: "Menerima angka bulat non-negatif, string numerik, atau kosong/`null`",
+            example: 640,
+          },
           billingCycle: {
             type: "string",
             enum: ["yearly", "monthly"],
@@ -2155,13 +2430,31 @@ export const openApiSpec = {
             type: "object",
             required: ["name", "email", "whatsapp"],
             properties: {
-              name: { type: "string", example: "Dra. Ratna Sari" },
-              email: { type: "string", format: "email", example: "tu@smabinabangsa.sch.id" },
-              whatsapp: { type: "string", example: "081200000000" },
+              name: {
+                type: "string",
+                minLength: 1,
+                maxLength: 100,
+                example: "Dra. Ratna Sari",
+              },
+              email: {
+                type: "string",
+                format: "email",
+                maxLength: 100,
+                example: "tu@smabinabangsa.sch.id",
+              },
+              whatsapp: {
+                type: "string",
+                minLength: 8,
+                maxLength: 20,
+                pattern: "^[0-9+\\s()-]+$",
+                example: "081200000000",
+              },
             },
           },
           moduleIds: {
             type: "array",
+            minItems: 1,
+            description: "Minimal berisi `core`, ID modul valid & aktif, tanpa duplikat",
             items: { type: "string" },
             example: ["core", "schedule", "attendance", "grading", "dapodik"],
           },
