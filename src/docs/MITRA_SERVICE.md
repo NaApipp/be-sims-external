@@ -159,7 +159,7 @@ erDiagram
 | Tabel | Kolom utama |
 |---|---|
 | `users` | id, name, email (unik), password_hash, role |
-| `schools` | id, name, npsn (unik), level, city, status, db_name (nullable), student_count (nullable), subscription_ends_at (nullable), created_at |
+| `schools` | id, name, npsn (unik), level, address, status, db_name (nullable), student_count (nullable), subscription_ends_at (nullable), created_at |
 | `school_contacts` | id, school_id, name, email, whatsapp |
 | `modules` | id, name, description, price, type, is_required, is_active |
 | `subscriptions` | id, school_id (unik), billing_cycle, started_at, ends_at |
@@ -276,7 +276,7 @@ Hanya modul aktif.
 {
   "data": [{
     "id": "sch_01", "name": "SMA Kartika Wijaya", "npsn": "20531120",
-    "city": "Surabaya", "studentCount": 640,
+    "address": "Jl. Merdeka No. 1, Surabaya", "studentCount": 640,
     "modules": ["core", "attendance", "dapodik"],
     "status": "unpaid"
   }],
@@ -288,7 +288,7 @@ Hanya modul aktif.
 ```json
 { "data": {
   "id": "sch_01", "name": "SMA Kartika Wijaya", "npsn": "20531120",
-  "level": "SMA", "city": "Surabaya", "status": "unpaid", "billingCycle": "yearly",
+  "level": "SMA", "address": "Jl. Merdeka No. 1, Surabaya", "status": "unpaid", "billingCycle": "yearly",
   "pic": { "name": "Budi", "email": "tu@kartika.sch.id", "whatsapp": "081200000000" },
   "modules": ["core", "attendance", "dapodik"]
 } }
@@ -302,7 +302,7 @@ Error: `404`.
 | `name` | Wajib, 3–150 karakter |
 | `npsn` | Wajib, 8 digit, unik, dikirim sebagai string |
 | `level` | `SD`, `SMP`, `SMA` (SMA mencakup SMK/MA) **(asumsi)** |
-| `city` | Opsional. Tampil di tabel, tetapi **belum ada di form** |
+| `address` | Opsional. Alamat sekolah |
 | `billingCycle` | `yearly` atau `monthly` |
 | `pic.name` | Wajib |
 | `pic.email` | Wajib, format email |

@@ -2144,7 +2144,7 @@ export const openApiSpec = {
             enum: ["SD", "SMP", "SMA", "SMK", "MA", "YAYASAN"],
             example: "SMA",
           },
-          city: { type: "string", example: "Jakarta" },
+          address: { type: "string", example: "Jl. Merdeka No. 1, Jakarta" },
           studentCount: { type: "integer", nullable: true, example: 640 },
           billingCycle: {
             type: "string",
@@ -2193,7 +2193,7 @@ export const openApiSpec = {
           name: { type: "string", example: "SMA Kartika Wijaya" },
           npsn: { type: "string", example: "20531120" },
           level: { type: "string", example: "SMA" },
-          city: { type: "string", nullable: true, example: "Surabaya" },
+          address: { type: "string", nullable: true, example: "Jl. Merdeka No. 1, Surabaya" },
           studentCount: { type: "integer", nullable: true, example: 640 },
           modules: {
             type: "array",

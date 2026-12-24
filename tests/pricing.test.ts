@@ -125,7 +125,7 @@ test("previewInvoiceSchema validates UI 1 payload and dueDate adds 14 days", () 
   assert.equal(isInvoiceOverdue("paid", "2026-12-20", "2026-12-24"), false);
 });
 
-test("createSchoolSchema accepts city and studentCount as number, string, or empty", () => {
+test("createSchoolSchema accepts address and studentCount as number, string, or empty", () => {
   const basePayload = {
     name: "SMA Bina Bangsa",
     npsn: "20108876",
@@ -140,16 +140,16 @@ test("createSchoolSchema accepts city and studentCount as number, string, or emp
   };
 
   const withStringCount = createSchoolSchema.safeParse({
-    body: { ...basePayload, city: "Jakarta", studentCount: "640" },
+    body: { ...basePayload, address: "Jl. Merdeka No. 1, Jakarta", studentCount: "640" },
   });
   assert.equal(withStringCount.success, true);
   if (withStringCount.success) {
-    assert.equal(withStringCount.data.body.city, "Jakarta");
+    assert.equal(withStringCount.data.body.address, "Jl. Merdeka No. 1, Jakarta");
     assert.equal(withStringCount.data.body.studentCount, 640);
   }
 
   const withEmptyCount = createSchoolSchema.safeParse({
-    body: { ...basePayload, city: "", studentCount: "" },
+    body: { ...basePayload, address: "", studentCount: "" },
   });
   assert.equal(withEmptyCount.success, true);
   if (withEmptyCount.success) {

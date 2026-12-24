@@ -2759,9 +2759,9 @@
             ],
             "example": "SMA"
           },
-          "city": {
+          "address": {
             "type": "string",
-            "example": "Jakarta"
+            "example": "Jl. Merdeka No. 1, Jakarta"
           },
           "studentCount": {
             "type": "integer",
@@ -2867,10 +2867,10 @@
             "type": "string",
             "example": "SMA"
           },
-          "city": {
+          "address": {
             "type": "string",
             "nullable": true,
-            "example": "Surabaya"
+            "example": "Jl. Merdeka No. 1, Surabaya"
           },
           "studentCount": {
             "type": "integer",
