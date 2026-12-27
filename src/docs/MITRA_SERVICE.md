@@ -276,7 +276,9 @@ Hanya modul aktif.
 {
   "data": [{
     "id": "sch_01", "name": "SMA Kartika Wijaya", "npsn": "20531120",
-    "address": "Jl. Merdeka No. 1, Surabaya", "studentCount": 640,
+    "address": "Jl. Merdeka No. 1, Surabaya",
+    "pic": { "name": "Budi", "email": "tu@kartika.sch.id", "whatsapp": "081200000000" },
+    "studentCount": 640,
     "modules": ["core", "attendance", "dapodik"],
     "status": "unpaid"
   }],
