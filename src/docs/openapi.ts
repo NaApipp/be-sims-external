@@ -2487,6 +2487,15 @@ export const openApiSpec = {
           npsn: { type: "string", example: "20531120" },
           level: { type: "string", example: "SMA" },
           address: { type: "string", nullable: true, example: "Jl. Merdeka No. 1, Surabaya" },
+          pic: {
+            type: "object",
+            nullable: true,
+            properties: {
+              name: { type: "string", example: "Dra. Ratna Sari" },
+              email: { type: "string", format: "email", example: "tu@smabinabangsa.sch.id" },
+              whatsapp: { type: "string", example: "081200000000" },
+            },
+          },
           studentCount: { type: "integer", nullable: true, example: 640 },
           modules: {
             type: "array",
@@ -2498,22 +2507,7 @@ export const openApiSpec = {
         },
       },
       SchoolDetail: {
-        allOf: [
-          { $ref: "#/components/schemas/SchoolListItem" },
-          {
-            type: "object",
-            properties: {
-              pic: {
-                type: "object",
-                properties: {
-                  name: { type: "string", example: "Dra. Ratna Sari" },
-                  email: { type: "string", example: "tu@smabinabangsa.sch.id" },
-                  whatsapp: { type: "string", example: "081200000000" },
-                },
-              },
-            },
-          },
-        ],
+        $ref: "#/components/schemas/SchoolListItem",
       },
       PreviewInvoiceRequest: {
         type: "object",

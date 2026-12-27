@@ -2872,6 +2872,25 @@
             "nullable": true,
             "example": "Jl. Merdeka No. 1, Surabaya"
           },
+          "pic": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "name": {
+                "type": "string",
+                "example": "Dra. Ratna Sari"
+              },
+              "email": {
+                "type": "string",
+                "format": "email",
+                "example": "tu@smabinabangsa.sch.id"
+              },
+              "whatsapp": {
+                "type": "string",
+                "example": "081200000000"
+              }
+            }
+          },
           "studentCount": {
             "type": "integer",
             "nullable": true,
