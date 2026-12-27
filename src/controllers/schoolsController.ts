@@ -236,6 +236,13 @@ export const getSchools = async (req: Request, res: Response) => {
       npsn: doc.npsn,
       level: doc.level,
       address: doc.address ?? null,
+      pic: doc.pic
+        ? {
+            name: doc.pic.name,
+            email: doc.pic.email,
+            whatsapp: doc.pic.whatsapp,
+          }
+        : null,
       studentCount: doc.studentCount ?? null,
       modules: doc.modules,
       status: doc.status,
