@@ -82,16 +82,6 @@ export const updateUserAdminSchema = z.object({
       .email("Format email tidak valid.")
       .max(100, "Email maksimal 100 karakter."),
 
-    phoneNumber: z
-      .string({ error: "Nomor telepon wajib diisi." })
-      .trim()
-      .min(1, "Nomor telepon wajib diisi.")
-      .regex(
-        /^[0-9+\s()-]+$/,
-        "Nomor telepon hanya boleh berisi angka dan karakter +, -, (), atau spasi.",
-      )
-      .min(8, "Nomor telepon minimal 8 karakter.")
-      .max(20, "Nomor telepon maksimal 20 karakter."),
 
     role: z.enum(["super_admin", "staff", "admin", "super_service"], {
       error: "Jenjang pendidikan wajib dipilih.",
