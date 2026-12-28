@@ -9,9 +9,12 @@ import { changePasswordSchema } from "../schema/auth.schema";
 export const login = async (req: Request, res: Response) => {
   try {
     const body = req.body ?? {};
-    const { username, email, password } = body;
+    const rawUsername =
+      typeof body.username === "string" ? body.username.trim() : "";
+    const rawEmail = typeof body.email === "string" ? body.email.trim() : "";
+    const password = body.password;
 
-    if ((!username && !email) || !password) {
+    if ((!rawUsername && !rawEmail) || !password) {
       return res.status(400).json({
         success: false,
         message: "Username / Email dan password wajib diisi.",
@@ -35,12 +38,24 @@ export const login = async (req: Request, res: Response) => {
       });
     }
 
+    const escapeRegex = (val: string) =>
+      val.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    const conditions: Record<string, unknown>[] = [];
+    if (rawUsername) {
+      conditions.push({ username: rawUsername });
+      conditions.push({
+        email: { $regex: `^${escapeRegex(rawUsername)}$`, $options: "i" },
+      });
+    }
+    if (rawEmail) {
+      conditions.push({
+        email: { $regex: `^${escapeRegex(rawEmail)}$`, $options: "i" },
+      });
+    }
+
     const filter =
-      username && email
-        ? { $or: [{ username }, { email }] }
-        : username
-          ? { username }
-          : { email };
+      conditions.length === 1 ? conditions[0] : { $or: conditions };
 
     const db = await clientPromise;
     const user = await db
@@ -51,7 +66,7 @@ export const login = async (req: Request, res: Response) => {
     if (!user || typeof user.passwordHash !== "string") {
       return res.status(401).json({
         success: false,
-        message: "Username atau password salah.",
+        message: "Username / Email atau password salah.",
       });
     }
 
@@ -59,7 +74,7 @@ export const login = async (req: Request, res: Response) => {
     if (!isPasswordValid) {
       return res.status(401).json({
         success: false,
-        message: "Username atau password salah.",
+        message: "Username / Email atau password salah.",
       });
     }
 
