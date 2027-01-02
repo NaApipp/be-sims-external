@@ -141,7 +141,7 @@ export const updateUserAdmin = async (req: Request, res: Response) => {
 
     const userAdmin = await userAdminCollection.updateOne(
       { _id: new ObjectId(_id) },
-      { $set: body, updateAt: new Date() },
+      { $set: { ...body, "time.updatedAt": new Date() } },
     );
 
     if (userAdmin.matchedCount === 0) {
